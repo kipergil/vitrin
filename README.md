@@ -124,7 +124,7 @@ whose own `listed` is not false. The same switch drives search engines: an unlis
 | Feedback per month | 50 | 2,000 |
 | Links per profile / project | 5 | 12 |
 | Uploads per day | 20 | 200 |
-| Accent themes, no Vitrin badge | – | ✓ |
+| Accent themes | – | ✓ |
 
 Numbers live in `shared/limits.ts`, copy in `shared/pricing.ts`; a test cross-checks them. Enforcement is in `server/services/quota.ts`. Only the Stripe webhook writes a member's tier.
 

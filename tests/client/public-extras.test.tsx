@@ -32,12 +32,12 @@ describe('back to the directory', () => {
 });
 
 describe('the invitation under a page', () => {
-  it('Free pages carry a quote and a way to build your own; Pro pages carry neither', () => {
-    const { unmount } = mount(<PublicFrame accent="ink" showBranding seed="ada">content</PublicFrame>);
+  it('every page carries a quote and a way to build your own; a not-found frame does not', () => {
+    const { unmount } = mount(<PublicFrame accent="ink" seed="ada">content</PublicFrame>);
     expect(screen.getByText(`“${quoteFor('ada')}”`)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Build your own page/ })).toHaveAttribute('href', '/sign-up');
     unmount();
-    mount(<PublicFrame accent="ink" showBranding={false} seed="ada">content</PublicFrame>);
+    mount(<PublicFrame accent="ink" invite={false} seed="ada">content</PublicFrame>);
     expect(screen.queryByRole('link', { name: /Build your own page/ })).not.toBeInTheDocument();
   });
 

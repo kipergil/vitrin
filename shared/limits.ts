@@ -13,7 +13,6 @@ export interface TierLimits {
   feedbackPerMonth: number;
   uploadsPerDay: number;
   customAccent: boolean;
-  hideBranding: boolean;
 }
 
 export const LIMITS: Record<Tier, TierLimits> = {
@@ -26,7 +25,6 @@ export const LIMITS: Record<Tier, TierLimits> = {
     feedbackPerMonth: 50,
     uploadsPerDay: 20,
     customAccent: false,
-    hideBranding: false,
   },
   pro: {
     maxProjects: 100,
@@ -37,7 +35,6 @@ export const LIMITS: Record<Tier, TierLimits> = {
     feedbackPerMonth: 2000,
     uploadsPerDay: 200,
     customAccent: true,
-    hideBranding: true,
   },
 };
 

@@ -45,7 +45,7 @@ export function DirectoryBack() {
 }
 
 /** Frame for a member's public pages: applies their accent; on Free pages, the Vitrin invitation. */
-export function PublicFrame({ accent, showBranding, seed = '', children }: { accent: string; showBranding: boolean; seed?: string; children: ReactNode }) {
+export function PublicFrame({ accent, invite = true, seed = '', children }: { accent: string; invite?: boolean; seed?: string; children: ReactNode }) {
   return (
     <div data-accent={accent} className="flex min-h-dvh flex-col">
       <div className="container flex h-14 items-center justify-between gap-3">
@@ -53,12 +53,12 @@ export function PublicFrame({ accent, showBranding, seed = '', children }: { acc
         <ThemeToggle />
       </div>
       <main className="container flex-1 pb-16">{children}</main>
-      {showBranding && <MakerInvite seed={seed} />}
+      {invite && <MakerInvite seed={seed} />}
     </div>
   );
 }
 
-/** Under a Free member's page: a nudge for visiting makers to build their own. Pro pages carry no Vitrin badge. */
+/** Under every public page, Free and Pro: a nudge for visiting makers to build their own. */
 function MakerInvite({ seed }: { seed: string }) {
   const { isSignedIn } = useSession();
   return (

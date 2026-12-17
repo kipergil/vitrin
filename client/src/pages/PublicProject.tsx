@@ -87,7 +87,7 @@ export default function PublicProject({ username, slug }: { username: string; sl
   const { data, isLoading, isError } = usePublicProject(username, slug);
   if (isLoading) {
     return (
-      <PublicFrame accent="ink" showBranding={false}>
+      <PublicFrame accent="ink" invite={false}>
         <ProjectSkeleton />
       </PublicFrame>
     );
@@ -96,7 +96,7 @@ export default function PublicProject({ username, slug }: { username: string; sl
 
   const { profile, project, categories } = data;
   return (
-    <PublicFrame accent={profile.accent} showBranding={data.showBranding} seed={profile.username}>
+    <PublicFrame accent={profile.accent} seed={profile.username}>
       <article className="space-y-10 pt-4">
         <header className="space-y-5">
           <Link href={`/u/${profile.username}`} className="pressable inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">

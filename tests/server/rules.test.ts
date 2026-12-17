@@ -185,15 +185,15 @@ describe('public visibility', () => {
     expect(text).not.toContain(owner.id);
   });
 
-  it('free pages carry the Vitrin badge and the default accent; pro pages do not', async () => {
+  it('free pages get the default accent; pro pages keep their chosen accent', async () => {
     const h = createHarness();
     seedMember(h.fake, 'user_free', 'free');
     seedMember(h.fake, 'user_pro', 'pro');
     for (const p of h.fake.table('vitrin_profiles')) p.accent = 'ember';
     const free = (await request(h.app).get('/api/public/u/user-free')).body;
     const pro = (await request(h.app).get('/api/public/u/user-pro')).body;
-    expect(free).toMatchObject({ showBranding: true, profile: { accent: 'ink' } });
-    expect(pro).toMatchObject({ showBranding: false, profile: { accent: 'ember' } });
+    expect(free).toMatchObject({ profile: { accent: 'ink' } });
+    expect(pro).toMatchObject({ profile: { accent: 'ember' } });
   });
 
   it('share routes return the SPA shell with escaped Open Graph tags and a CSP header', async () => {

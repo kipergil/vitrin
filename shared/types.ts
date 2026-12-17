@@ -107,14 +107,12 @@ export interface PublicPortfolio {
   links: SocialLink[];
   categories: Category[];
   projects: Project[];
-  showBranding: boolean;
 }
 
 export interface PublicProject {
   profile: Omit<Profile, 'isPublic' | 'listed'>;
   project: ProjectDetail;
   categories: Category[];
-  showBranding: boolean;
 }
 
 /** A maker in the directory, with a glimpse of their work. */

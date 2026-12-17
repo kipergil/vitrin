@@ -22,7 +22,7 @@ export default function PublicPortfolio({ username }: { username: string }) {
 
   if (isLoading) {
     return (
-      <PublicFrame accent="ink" showBranding={false}>
+      <PublicFrame accent="ink" invite={false}>
         <PortfolioSkeleton />
       </PublicFrame>
     );
@@ -31,7 +31,7 @@ export default function PublicPortfolio({ username }: { username: string }) {
 
   const { profile, projects, categories, links } = data;
   return (
-    <PublicFrame accent={profile.accent} showBranding={data.showBranding} seed={profile.username}>
+    <PublicFrame accent={profile.accent} seed={profile.username}>
       <header className="flex flex-col items-center gap-4 pb-8 pt-4 text-center">
         <Avatar profile={profile} />
         <div>

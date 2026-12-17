@@ -20,7 +20,6 @@ const portfolio: Portfolio = {
     project({ title: 'Sales Board', slug: 'sales', summary: 'Power BI report', kind: 'dashboard', categoryIds: ['c-dash'], featured: true, sortOrder: 2, dateCreated: '2026-01-01T00:00:00Z' }),
     project({ title: 'Mailer', slug: 'mailer', summary: 'Sends mail', kind: 'script', sortOrder: 0, dateCreated: '2026-02-01T00:00:00Z' }),
   ],
-  showBranding: true,
 };
 
 function serve(routes: Record<string, unknown>) {
@@ -97,11 +96,11 @@ describe('public portfolio', () => {
     expect(await screen.findByText('Nothing in this window')).toBeInTheDocument();
   });
 
-  it('hides the Vitrin badge on pro pages', async () => {
-    serve({ '/api/public/u/ada': { ...portfolio, showBranding: false } });
+  it('every page, Pro included, invites visitors to build their own', async () => {
+    serve({ '/api/public/u/ada': portfolio });
     mount(<PublicPortfolio username="ada" />);
     await screen.findByRole('heading', { level: 1 });
-    expect(screen.queryByText('Make your own page')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Build your own page/ })).toHaveAttribute('href', '/sign-up');
   });
 });
 
@@ -110,7 +109,6 @@ describe('public project', () => {
     profile: portfolio.profile,
     project: { ...project({ title: 'Sales Board', slug: 'sales', embedUrl: 'https://app.powerbi.com/view?r=abc', embedEnabled: true, embedHeight: 700 }), screenshots: [], links: [] },
     categories: [],
-    showBranding: true,
   };
 
   it('frames the embed sandboxed and without top-navigation rights', async () => {

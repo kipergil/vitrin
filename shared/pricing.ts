@@ -46,7 +46,6 @@ export const PRICING: PricingPlan[] = [
       { text: 'Live embeds on every project', limit: 'maxEmbeds', value: 100 },
       { text: '2,000 feedback messages a month', limit: 'feedbackPerMonth', value: 2000 },
       { text: 'Accent themes for your page', limit: 'customAccent', value: true },
-      { text: 'No Vitrin badge on your page', limit: 'hideBranding', value: true },
     ],
   },
 ];
