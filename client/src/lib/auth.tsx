@@ -1,4 +1,4 @@
-import { ClerkProvider, SignIn, SignUp, UserButton, useAuth } from '@clerk/clerk-react';
+import { ClerkProvider, SignIn, SignUp, UserButton, useAuth } from '@clerk/react';
 import { createContext, useContext, useEffect, type ReactNode } from 'react';
 import { setTokenSource } from './queryClient';
 

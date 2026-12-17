@@ -19,7 +19,7 @@ I will supply the secrets as environment variables: DIRECTUS_URL, DIRECTUS_ADMIN
 
 === STACK (fixed) ===
 - Backend data + admin UI: Directus 11, self-hosted, reached only through @directus/sdk.
-- Accounts: Clerk (@clerk/express on the server, @clerk/clerk-react in the browser).
+- Accounts: Clerk Core 3 (@clerk/express on the server, @clerk/react in the browser). The browser package was RENAMED: @clerk/clerk-react is the old Core 2 name and Clerk refuses sign-ups from it ("This app uses an outdated version of Clerk"). Never write a Clerk version from memory: install with "npm install @clerk/react@latest @clerk/express@latest", confirm with "npm view <pkg> version", and read Clerk's current quickstart before writing the integration.
 - Payments: Stripe Checkout + Billing Portal by redirect only. No Stripe.js in the browser.
 - App: Vite + React 18 + TypeScript, wouter for routing, TanStack Query for all server state, shadcn/ui on Tailwind 3, lucide-react for icons, self-hosted fonts (no third-party font host in the CSP).
 - API: one Express app (ESM) that also serves the SPA in dev.
@@ -115,6 +115,7 @@ Expose this in a health route (GET /api/app-status): "healthy", "degraded" with 
 - Deploy order, documented in the README: merge, deploy, apply the schema, confirm the health route reads healthy.
 
 === DEFINITION OF DONE ===
+0. On the deployed URL, /sign-up loaded in a real browser shows the Clerk form with no "outdated version" notice, and a sign-up actually completes. The sign-in form rendering is NOT proof: Clerk blocks old SDKs at sign-up only.
 1. "npm run ci" passes.
 2. "directus:schema:apply" and "directus:permissions:apply" run twice in a row on a FRESH Directus 11 are no-ops the second time. Use a local throwaway instance for this; against the shared instance run --dry-run only and show me the plan before applying.
 3. A signed-out visitor, a free account and a paid account each see the right thing on every route.
