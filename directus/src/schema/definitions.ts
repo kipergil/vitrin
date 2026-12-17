@@ -5,6 +5,7 @@ import {
   PageLayout,
   ProjectKind,
   ProjectStatus,
+  ScreenshotStatus,
   Tier,
 } from '../../../shared/enums';
 import {
@@ -18,6 +19,7 @@ import {
   m2o,
   selectField,
   textField,
+  timestampField,
   type CollectionDef,
   type FolderDef,
 } from './presets';
@@ -79,6 +81,9 @@ export const COLLECTIONS: CollectionDef[] = [
     booleanField('embed_enabled', false),
     integerField('embed_height', { default: 600 }),
     fileField('cover_image'),
+    fileField('auto_screenshot', { note: 'Taken by the screenshot job; shown when there is no cover image' }),
+    selectField('screenshot_status', ScreenshotStatus.options, { note: 'Null until the job first looks at the project' }),
+    timestampField('screenshot_at', { note: 'When the screenshot job last tried' }),
     booleanField('featured', false),
     booleanField('feedback_enabled', true),
     integerField('sort_order', { default: 0 }),

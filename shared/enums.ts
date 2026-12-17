@@ -30,6 +30,15 @@ export type ProjectKind = (typeof ProjectKind.values)[number];
 export const ProjectStatus = defineEnum(['draft', 'published'], { draft: 'Draft', published: 'Published' });
 export type ProjectStatus = (typeof ProjectStatus.values)[number];
 
+/** Where a project's automatic screenshot stands. Null means "never asked". */
+export const ScreenshotStatus = defineEnum(['pending', 'ready', 'failed', 'skipped'], {
+  pending: 'Queued',
+  ready: 'Ready',
+  failed: 'Failed',
+  skipped: 'No link to capture',
+});
+export type ScreenshotStatus = (typeof ScreenshotStatus.values)[number];
+
 export const LinkPlatform = defineEnum(
   ['website', 'github', 'gitlab', 'x', 'linkedin', 'youtube', 'instagram', 'mastodon', 'bluesky', 'discord', 'email', 'other'],
   {

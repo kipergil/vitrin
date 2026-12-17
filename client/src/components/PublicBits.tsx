@@ -1,4 +1,5 @@
 import { ArrowUpRight, MonitorPlay } from 'lucide-react';
+import { displayImage } from '@shared/logic';
 import type { ReactNode } from 'react';
 import { Link } from 'wouter';
 import { LinkPlatform, ProjectKind } from '@shared/enums';
@@ -63,10 +64,11 @@ export function SocialLinks({ links, className }: { links: SocialLink[]; classNa
 }
 
 function Cover({ project, className }: { project: Project; className?: string }) {
+  const image = displayImage(project);
   return (
     <div className={cn('overflow-hidden rounded-md border bg-muted', className)}>
-      {project.coverImage ? (
-        <img src={imageUrl(project.coverImage, 'thumb')} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
+      {image ? (
+        <img src={imageUrl(image, 'thumb')} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
       ) : (
         <div aria-hidden className="grid h-full w-full place-items-center bg-primary/10 font-display text-5xl font-semibold text-primary/50">
           {project.title.slice(0, 1).toUpperCase()}

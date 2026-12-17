@@ -1,4 +1,4 @@
-import type { FeedbackStatus, LinkPlatform, PageAccent, PageLayout, ProjectKind, ProjectStatus, Tier } from './enums';
+import type { FeedbackStatus, LinkPlatform, PageAccent, PageLayout, ProjectKind, ProjectStatus, ScreenshotStatus, Tier } from './enums';
 import type { TierLimits } from './limits';
 
 /** API shapes (camelCase). Storage rows are snake_case and never leave the server. */
@@ -52,6 +52,9 @@ export interface Project {
   embedEnabled: boolean;
   embedHeight: number;
   coverImage: string | null;
+  /** Taken by the screenshot job; shown wherever coverImage is null (see displayImage). */
+  autoScreenshot: string | null;
+  screenshotStatus: ScreenshotStatus | null;
   featured: boolean;
   feedbackEnabled: boolean;
   sortOrder: number;
@@ -135,4 +138,24 @@ export interface ApiError {
   error: string;
   code?: string;
   issues?: { path: string; message: string }[];
+}
+
+export interface ProjectStatusSummary {
+  id: string;
+  status: ScreenshotStatus;
+  error?: string;
+}
+
+export interface ImportSkip {
+  url: string;
+  reason: string;
+}
+
+export interface ImportResult {
+  created: Project[];
+  skipped: ImportSkip[];
+  /** Lines or words that held no usable link. */
+  invalid: string[];
+  /** Links beyond the per-import limit, not looked at. */
+  overflow: number;
 }

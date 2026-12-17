@@ -113,3 +113,92 @@ export function startOfUtcMonth(now = new Date()): string {
 export function startOfUtcDay(now = new Date()): string {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())).toISOString();
 }
+
+// ---- images ------------------------------------------------------------------------
+
+/** The image to show for a project: the member's cover, else the automatic screenshot. */
+export function displayImage(p: { coverImage: string | null; autoScreenshot?: string | null }): string | null {
+  return p.coverImage ?? p.autoScreenshot ?? null;
+}
+
+// ---- bulk import -------------------------------------------------------------------
+
+export const IMPORT_MAX_LINKS = 25;
+
+export interface ParsedLinks {
+  /** Unique http(s) URLs, in the order pasted, at most IMPORT_MAX_LINKS. */
+  urls: string[];
+  /** Tokens that looked like they were meant to be links but are not usable. */
+  invalid: string[];
+  /** Unique links beyond the limit, not included in urls. */
+  overflow: number;
+}
+
+/** Comparison key: scheme-less, lower-case host, no "www.", no trailing slash, no fragment. */
+export function linkKey(raw: string): string {
+  try {
+    const u = new URL(raw);
+    const host = u.hostname.toLowerCase().replace(/^www\./, '');
+    const path = u.pathname.replace(/\/+$/, '');
+    return `${host}${u.port ? `:${u.port}` : ''}${path}${u.search}`;
+  } catch {
+    return raw.trim().toLowerCase();
+  }
+}
+
+const TRIM_START = /^[<("'\[`]+/;
+const TRIM_END = /[>)"'\]`.,;:!?]+$/;
+/** A bare domain such as "example.com/app": letters, a dot, a 2+ letter TLD. */
+const BARE_DOMAIN = /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}(?::\d+)?(?:[/?#].*)?$/i;
+
+/**
+ * Pulls links out of pasted text: one per line, or several separated by spaces
+ * or commas, Markdown "[name](url)" included. "example.com" becomes https.
+ * Anything else that is not a link — bullets, numbers, prose — is ignored;
+ * only tokens that look like a mangled link are reported as invalid.
+ */
+export function parseImportLinks(text: string): ParsedLinks {
+  const urls: string[] = [];
+  const invalid: string[] = [];
+  const seen = new Set<string>();
+  let overflow = 0;
+  // "[label](url)" → " url ": the label is prose, the URL is what we want.
+  const flat = text.replace(/\[[^\]]*\]\(([^)\s]+)\)/g, ' $1 ');
+  for (const rawToken of flat.split(/[\s,]+/)) {
+    const token = rawToken.replace(TRIM_START, '').replace(TRIM_END, '');
+    if (!token) continue;
+    const hasScheme = /^[a-z][a-z0-9+.-]*:/i.test(token);
+    let candidate: string | null = null;
+    if (/^https?:\/\//i.test(token)) candidate = token;
+    else if (!hasScheme && BARE_DOMAIN.test(token)) candidate = `https://${token}`;
+    else {
+      if (hasScheme || token.includes('://')) invalid.push(token.slice(0, 200));
+      continue;
+    }
+    let url: URL;
+    try {
+      url = new URL(candidate);
+    } catch {
+      invalid.push(token.slice(0, 200));
+      continue;
+    }
+    if (!url.hostname.includes('.') || url.username || url.password) {
+      invalid.push(token.slice(0, 200));
+      continue;
+    }
+    url.hash = '';
+    const href = url.toString();
+    const key = linkKey(href);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (urls.length >= IMPORT_MAX_LINKS) overflow += 1;
+    else urls.push(href);
+  }
+  return { urls, invalid, overflow };
+}
+
+/** Shortens text to max characters, ending in an ellipsis when cut. */
+export function clipText(text: string, max: number): string {
+  const t = text.trim();
+  return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t;
+}

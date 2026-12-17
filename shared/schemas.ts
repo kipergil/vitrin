@@ -144,3 +144,5 @@ export const feedbackUpdateSchema = z.object({ status: z.enum(FeedbackStatus.val
 
 export const embedCheckSchema = z.object({ url: z.string().max(4000) }).strict();
 export const urlPreviewSchema = z.object({ url: z.string().trim().max(2000) }).strict();
+/** Pasted text holding links; the parser (parseImportLinks) decides what counts. */
+export const importLinksSchema = z.object({ text: z.string().max(20000) }).strict();

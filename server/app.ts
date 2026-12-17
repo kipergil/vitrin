@@ -4,8 +4,12 @@ import helmet from 'helmet';
 import type Stripe from 'stripe';
 import { clerkAuth, createAuthHelpers, type AuthProvider } from './lib/auth';
 import { createDirectusClient } from './lib/directus';
+import { displayImage } from '../shared/logic';
 import { injectMeta, type PageMeta } from './lib/html';
+import { fetchPageMeta } from './lib/page-meta';
+import { microlinkProvider, type ScreenshotProvider } from './lib/screenshot';
 import { createStripe } from './lib/stripe';
+import type { MetaFetcher } from './services/import';
 import { apiRouter } from './routes';
 import { getPublicPortfolio, getPublicProject } from './services/portfolio';
 import { Storage } from './storage';
@@ -19,6 +23,8 @@ export interface AppConfig {
   clerkWebhookSecret?: string;
   stripeWebhookSecret?: string;
   stripePricePro?: string;
+  /** Vercel Cron sends it as a bearer token; without it the job route answers 503. */
+  cronSecret?: string;
   rateLimits: boolean;
 }
 
@@ -29,7 +35,21 @@ export interface AppDeps {
   config: AppConfig;
   /** Returns the SPA shell for share routes. Absent → share routes fall through. */
   indexHtml?: (url: string) => Promise<string>;
+  /** Renders a page to an image. Null → no automatic screenshots. */
+  screenshots?: ScreenshotProvider | null;
+  /** Reads a page's title and description. Defaults to the SSRF-guarded fetcher. */
+  fetchMeta?: MetaFetcher;
+  /**
+   * Keeps work going after the response is sent. On Vercel this is waitUntil (the
+   * function stays alive until the promise settles, up to maxDuration); elsewhere
+   * the promise simply runs on. Failures are logged, never thrown.
+   */
+  background?: (task: Promise<unknown>) => void;
 }
+
+const fireAndForget = (task: Promise<unknown>) => {
+  task.catch((error) => console.error('[background]', error));
+};
 
 /** pk_test_<base64("host$")> → host. Clerk's scripts and API are served from it. */
 export function clerkFrontendHost(publishableKey: string | undefined): string | null {
@@ -96,6 +116,10 @@ export function buildApp(deps: AppDeps): Express {
       auth,
       billing: { stripe: deps.stripe, pricePro: config.stripePricePro ?? null, appUrl: config.appUrl },
       rateLimits: config.rateLimits,
+      screenshots: deps.screenshots ?? null,
+      fetchMeta: deps.fetchMeta ?? ((url) => fetchPageMeta(url)),
+      background: (task) => (deps.background ?? fireAndForget)(task.catch((error) => console.error('[background]', error))),
+      cronSecret: config.cronSecret,
     }),
   );
 
@@ -140,7 +164,7 @@ export function buildApp(deps: AppDeps): Express {
           title: `${page.project.title} — ${page.profile.displayName}`,
           description: page.project.summary ?? `A project by ${page.profile.displayName}`,
           url: `${config.appUrl}/u/${page.profile.username}/${page.project.slug}`,
-          image: image(page.project.coverImage),
+          image: image(displayImage(page.project)),
         };
       }),
     );
@@ -150,7 +174,7 @@ export function buildApp(deps: AppDeps): Express {
 }
 
 /** Real dependencies, from environment variables. */
-export function buildAppFromEnv(overrides: Partial<Pick<AppDeps, 'indexHtml'>> = {}): Express {
+export function buildAppFromEnv(overrides: Partial<Pick<AppDeps, 'indexHtml' | 'background'>> = {}): Express {
   const env = process.env;
   const required = (name: string): string => {
     const value = env[name];
@@ -163,6 +187,7 @@ export function buildAppFromEnv(overrides: Partial<Pick<AppDeps, 'indexHtml'>> =
     storage: new Storage(client),
     auth: clerkAuth(),
     stripe: createStripe(env.STRIPE_SECRET_KEY),
+    screenshots: env.SCREENSHOTS_DISABLED === 'true' ? null : microlinkProvider({ apiKey: env.MICROLINK_API_KEY || undefined }),
     config: {
       appUrl: (env.APP_URL ?? 'http://localhost:5000').replace(/\/$/, ''),
       isDev,
@@ -170,6 +195,7 @@ export function buildAppFromEnv(overrides: Partial<Pick<AppDeps, 'indexHtml'>> =
       clerkWebhookSecret: env.CLERK_WEBHOOK_SIGNING_SECRET,
       stripeWebhookSecret: env.STRIPE_WEBHOOK_SECRET,
       stripePricePro: env.STRIPE_PRICE_PRO,
+      cronSecret: env.CRON_SECRET || undefined,
       rateLimits: true,
     },
     ...overrides,

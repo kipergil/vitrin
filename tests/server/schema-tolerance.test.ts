@@ -3,7 +3,7 @@ import { SchemaGuard } from '../../server/lib/schema-guard';
 import { createHarness, seedMember } from './harness';
 import { vitrinSchema } from './fake-directus';
 
-const OLD = { without: { vitrin_projects: ['embed_height'], vitrin_profiles: ['layout'] } };
+const OLD = { without: { vitrin_projects: ['embed_height', 'auto_screenshot', 'screenshot_status', 'screenshot_at'], vitrin_profiles: ['layout'] } };
 
 describe('a deploy that outran its migration (fake Directus holds the OLD schema)', () => {
   it('still serves reads, and reports degraded with the pending fields', async () => {
@@ -22,7 +22,13 @@ describe('a deploy that outran its migration (fake Directus holds the OLD schema
 
     const status = await request(h.app).get('/api/app-status');
     expect(status.body.status).toBe('degraded');
-    expect(status.body.pendingFields).toEqual(['vitrin_profiles.layout', 'vitrin_projects.embed_height']);
+    expect(status.body.pendingFields).toEqual([
+      'vitrin_profiles.layout',
+      'vitrin_projects.auto_screenshot',
+      'vitrin_projects.embed_height',
+      'vitrin_projects.screenshot_at',
+      'vitrin_projects.screenshot_status',
+    ]);
   });
 
   it('the first read fails wholesale, is retried exactly once without the missing field', async () => {
@@ -34,7 +40,7 @@ describe('a deploy that outran its migration (fake Directus holds the OLD schema
     expect(reads[0].fields).toContain('embed_height');
     expect(reads[1].fields).not.toContain('embed_height');
     // Recorded calls are copies: the first call still shows the field it was sent with.
-    expect(reads[0].fields.length).toBe(reads[1].fields.length + 1);
+    expect(reads[0].fields.length).toBe(reads[1].fields.length + 4); // the four project fields the old schema lacks
   });
 
   it('never retries a create: the schema is settled first and exactly one row is written', async () => {

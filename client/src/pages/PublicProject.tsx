@@ -1,4 +1,5 @@
 import { ArrowLeft, ArrowUpRight, Code2, ExternalLink } from 'lucide-react';
+import { displayImage } from '@shared/logic';
 import { useState } from 'react';
 import { Link } from 'wouter';
 import { ProjectKind } from '@shared/enums';
@@ -136,7 +137,7 @@ export default function PublicProject({ username, slug }: { username: string; sl
         {project.embedUrl ? (
           <EmbedFrame url={project.embedUrl} title={project.title} height={project.embedHeight} />
         ) : (
-          project.coverImage && <img src={imageUrl(project.coverImage, 'cover')} alt="" className="w-full rounded-lg border object-cover" />
+          displayImage(project) && <img src={imageUrl(displayImage(project)!, 'cover')} alt="" className="w-full rounded-lg border object-cover" />
         )}
 
         {project.description && (

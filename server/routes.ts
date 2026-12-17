@@ -12,6 +12,7 @@ import { limitsFor, MAX_UPLOAD_BYTES } from '../shared/limits';
 import {
   categoryInputSchema,
   embedCheckSchema,
+  importLinksSchema,
   urlPreviewSchema,
   feedbackCreateSchema,
   feedbackUpdateSchema,
@@ -24,10 +25,13 @@ import {
 import type { AppStatus, Me } from '../shared/types';
 import type { createAuthHelpers } from './lib/auth';
 import { checkEmbeddable } from './lib/embed-check';
-import { fetchPageMeta } from './lib/page-meta';
+import { timingSafeEqual } from 'node:crypto';
+import type { ScreenshotProvider } from './lib/screenshot';
 import { billingEnabled, createCheckoutUrl, createPortalUrl, type BillingConfig } from './services/billing';
 import { AppError, notFound } from './services/errors';
 import * as feedback from './services/feedback';
+import { importLinks, type MetaFetcher } from './services/import';
+import { captureScreenshot, queueScreenshot, runScreenshotJob } from './services/screenshots';
 import { toProfile } from './services/mappers';
 import { getPublicPortfolio, getPublicProject } from './services/portfolio';
 import * as projects from './services/projects';
@@ -41,6 +45,22 @@ export interface RouteDeps {
   billing: BillingConfig;
   /** Off in tests, where every request comes from one address. */
   rateLimits: boolean;
+  screenshots: ScreenshotProvider | null;
+  fetchMeta: MetaFetcher;
+  /** Runs a task after the response; never throws. */
+  background: (task: Promise<unknown>) => void;
+  cronSecret?: string;
+}
+
+/** Per background kick: enough for a handful of captures inside one function's lifetime. */
+const KICK = { limit: 6, budgetMs: 40_000 };
+/** Per cron run, across every member. */
+const SWEEP = { limit: 8, budgetMs: 45_000 };
+
+function bearerMatches(header: string | undefined, secret: string): boolean {
+  const given = Buffer.from(header ?? '');
+  const want = Buffer.from(`Bearer ${secret}`);
+  return given.length === want.length && timingSafeEqual(given, want);
 }
 
 const uuid = z.string().uuid();
@@ -145,6 +165,16 @@ export function apiRouter(deps: RouteDeps): Router {
     }),
   );
 
+  // ---- scheduled jobs (Vercel Cron) ---------------------------------------------------
+  router.get(
+    '/jobs/screenshots',
+    h(async (req, res) => {
+      if (!deps.cronSecret) throw new AppError(503, 'not_configured', 'CRON_SECRET is not set');
+      if (!bearerMatches(req.headers.authorization, deps.cronSecret)) throw new AppError(401, 'unauthenticated', 'Not allowed');
+      res.json(await runScreenshotJob(storage, deps.screenshots, SWEEP));
+    }),
+  );
+
   // ---- everything below needs a session ----------------------------------------------
   router.use(authLimit, auth.isAuthenticated);
 
@@ -172,11 +202,42 @@ export function apiRouter(deps: RouteDeps): Router {
     h(async (req, res) => res.json(await projects.updateProfile(storage, await member(req), parse(profileUpdateSchema, req.body)))),
   );
 
+  /** Captures this member's queued screenshots after the response has gone. */
+  const kickScreenshots = (user: UserRow) => {
+    if (deps.screenshots) deps.background(runScreenshotJob(storage, deps.screenshots, { owner: user.id, ...KICK }));
+  };
+
   router.get('/projects', h(async (req, res) => res.json(await projects.listProjects(storage, await member(req)))));
   router.post(
     '/projects',
     writeLimit,
-    h(async (req, res) => res.status(201).json(await projects.createProject(storage, await member(req), parse(projectCreateSchema, req.body)))),
+    h(async (req, res) => {
+      const user = await member(req);
+      const created = await projects.createProject(storage, user, parse(projectCreateSchema, req.body));
+      if (created.screenshotStatus === 'pending') kickScreenshots(user);
+      res.status(201).json(created);
+    }),
+  );
+  router.post(
+    '/projects/import',
+    fetchLimit,
+    h(async (req, res) => {
+      const user = await member(req);
+      const result = await importLinks(storage, user, parse(importLinksSchema, req.body).text, deps.fetchMeta);
+      if (result.created.length) kickScreenshots(user);
+      res.status(201).json(result);
+    }),
+  );
+  router.post(
+    '/projects/:id/auto-screenshot',
+    fetchLimit,
+    h(async (req, res) => {
+      if (!deps.screenshots) throw new AppError(503, 'not_configured', 'Automatic screenshots are not set up on this server.');
+      const user = await member(req);
+      const row = await queueScreenshot(storage, user, idParam(req));
+      deps.background(captureScreenshot(storage, deps.screenshots, row));
+      res.status(202).json(await projects.projectDetail(storage, row));
+    }),
   );
   router.get(
     '/projects/:id',
@@ -188,7 +249,14 @@ export function apiRouter(deps: RouteDeps): Router {
   router.patch(
     '/projects/:id',
     writeLimit,
-    h(async (req, res) => res.json(await projects.updateProject(storage, await member(req), idParam(req), parse(projectUpdateSchema, req.body)))),
+    h(async (req, res) => {
+      const user = await member(req);
+      const input = parse(projectUpdateSchema, req.body);
+      const updated = await projects.updateProject(storage, user, idParam(req), input);
+      // Only a link change queues a capture; other edits of a still-queued project do not start a second one.
+      if (input.projectUrl !== undefined && updated.screenshotStatus === 'pending') kickScreenshots(user);
+      res.json(updated);
+    }),
   );
   router.delete(
     '/projects/:id',
@@ -292,7 +360,7 @@ export function apiRouter(deps: RouteDeps): Router {
     fetchLimit,
     h(async (req, res) => {
       await member(req);
-      res.json(await fetchPageMeta(parse(urlPreviewSchema, req.body).url));
+      res.json(await deps.fetchMeta(parse(urlPreviewSchema, req.body).url));
     }),
   );
 

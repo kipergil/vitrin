@@ -3,6 +3,8 @@ import type Stripe from 'stripe';
 import { buildApp, type AppConfig } from '../../server/app';
 import type { AuthProvider } from '../../server/lib/auth';
 import { createDirectusClient } from '../../server/lib/directus';
+import type { ScreenshotProvider } from '../../server/lib/screenshot';
+import type { MetaFetcher } from '../../server/services/import';
 import { Storage, type UserRow } from '../../server/storage';
 import type { Tier } from '../../shared/enums';
 import { vitrinSchema, type FakeDirectus } from './fake-directus';
@@ -20,9 +22,14 @@ export interface Harness {
   fake: FakeDirectus;
   storage: Storage;
   app: Express;
+  /** Waits for every task the app handed to background() so far, as waitUntil would. */
+  settle: () => Promise<void>;
 }
 
-export function createHarness(opts: { fake?: FakeDirectus; stripe?: Stripe; config?: Partial<AppConfig> } = {}): Harness {
+export function createHarness(
+  opts: { fake?: FakeDirectus; stripe?: Stripe; config?: Partial<AppConfig>; screenshots?: ScreenshotProvider | null; fetchMeta?: MetaFetcher } = {},
+): Harness {
+  const tasks: Promise<unknown>[] = [];
   const fake = opts.fake ?? vitrinSchema();
   const storage = new Storage(createDirectusClient({ url: 'http://directus.test', token: 'service-token', fetch: fake.fetch }));
   const app = buildApp({
@@ -31,8 +38,14 @@ export function createHarness(opts: { fake?: FakeDirectus; stripe?: Stripe; conf
     stripe: opts.stripe ?? null,
     config: { appUrl: 'https://vitrin.test', isDev: false, rateLimits: false, ...opts.config },
     indexHtml: async () => '<!doctype html><html><head><title>Vitrin</title></head><body><div id="root"></div></body></html>',
+    screenshots: opts.screenshots ?? null,
+    fetchMeta: opts.fetchMeta ?? (async (url) => ({ url, title: null, description: null, error: 'No network in tests' })),
+    background: (task) => void tasks.push(task),
   });
-  return { fake, storage, app };
+  const settle = async () => {
+    while (tasks.length) await tasks.shift();
+  };
+  return { fake, storage, app, settle };
 }
 
 /** Puts a member (and their page) straight into the fake, at a given tier. */

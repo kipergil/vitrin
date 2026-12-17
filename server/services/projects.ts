@@ -94,6 +94,8 @@ export async function createProject(storage: Storage, user: UserRow, input: Proj
     owner: user.id,
     slug,
     embed_enabled: embedEnabled,
+    // A link means the screenshot job has something to capture.
+    ...(input.projectUrl ? { screenshot_status: 'pending' } : {}),
   });
   if (input.categoryIds?.length) await syncCategories(storage, row.id, input.categoryIds);
   return projectDetail(storage, row);
@@ -108,6 +110,10 @@ export async function updateProject(storage: Storage, user: UserRow, id: string,
   const nextEnabled = ('embed_enabled' in patch ? Boolean(patch.embed_enabled) : Boolean(existing.embed_enabled)) && Boolean(nextUrl);
   if (nextEnabled && !existing.embed_enabled) await quota.assertCanEnableEmbed(storage, user, id);
   if ('embed_enabled' in patch || 'embed_url' in patch) patch.embed_enabled = nextEnabled;
+  // A new link makes the old screenshot stale: queue a fresh one (the old image stays until it lands).
+  if ('project_url' in patch && (patch.project_url ?? null) !== (existing.project_url ?? null)) {
+    patch.screenshot_status = patch.project_url ? 'pending' : 'skipped';
+  }
 
   if (input.coverImage && input.coverImage !== existing.cover_image) await assertOwnsFile(storage, user, input.coverImage);
   await assertOwnsCategories(storage, user, input.categoryIds);
@@ -124,7 +130,9 @@ export async function deleteProject(storage: Storage, user: UserRow, id: string)
   const existing = await loadOwnedProject(storage, user, id);
   const shots = await storage.listScreenshots(id);
   await storage.deleteProject(id); // children cascade in the database
-  await Promise.all([existing.cover_image, ...shots.map((s) => s.file)].map((f) => storage.deleteFileQuietly(f)));
+  await Promise.all(
+    [existing.cover_image, existing.auto_screenshot, ...shots.map((s) => s.file)].map((f) => storage.deleteFileQuietly(f)),
+  );
 }
 
 // ---- uploads and screenshots ---------------------------------------------------------

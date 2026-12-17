@@ -29,6 +29,8 @@ export const toProject = (r: ProjectRow, categoryIds: string[] = []): Project =>
   embedEnabled: Boolean(r.embed_enabled),
   embedHeight: r.embed_height ?? 600,
   coverImage: r.cover_image ?? null,
+  autoScreenshot: r.auto_screenshot ?? null,
+  screenshotStatus: r.screenshot_status ?? null,
   featured: Boolean(r.featured),
   feedbackEnabled: Boolean(r.feedback_enabled),
   sortOrder: r.sort_order ?? 0,

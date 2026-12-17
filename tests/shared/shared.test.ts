@@ -1,6 +1,6 @@
 import { ProjectKind, Tier } from '../../shared/enums';
 import { LIMITS } from '../../shared/limits';
-import { filterProjects, parseEmbedInput, slugify, sortProjects, uniqueSlug } from '../../shared/logic';
+import { displayImage, filterProjects, IMPORT_MAX_LINKS, parseEmbedInput, parseImportLinks, slugify, sortProjects, uniqueSlug } from '../../shared/logic';
 import { PRICING } from '../../shared/pricing';
 import { COLLECTIONS } from '../../directus/src/schema/definitions';
 import { SERVICE_PERMISSIONS, SERVICE_POLICY } from '../../directus/src/permissions/definitions';
@@ -96,5 +96,58 @@ describe('slugs, search and sorting', () => {
     expect(filterProjects(items, { categoryId: 'c1' }).map((p) => p.title)).toEqual(['Zeta']);
     expect(filterProjects(items, { query: 'a', kind: 'script' })).toEqual([]);
     expect(filterProjects(items, {})).toHaveLength(3);
+  });
+});
+
+describe('parseImportLinks', () => {
+  it('finds one link per line through bullets, numbering, Markdown and bare domains', () => {
+    const text = [
+      '- https://one.example.com',
+      '2. two.example.com/tool',
+      '* [My widget](https://three.example.com/w?x=1)',
+      'Some prose about my apps, see <https://four.example.com>.',
+    ].join('\n');
+    expect(parseImportLinks(text).urls).toEqual([
+      'https://one.example.com/',
+      'https://two.example.com/tool',
+      'https://three.example.com/w?x=1',
+      'https://four.example.com/',
+    ]);
+  });
+
+  it('accepts several links on one line, separated by spaces or commas', () => {
+    expect(parseImportLinks('https://a.example.com, https://b.example.com https://c.example.com').urls).toHaveLength(3);
+  });
+
+  it('treats www., a trailing slash and a #fragment as the same link', () => {
+    const { urls } = parseImportLinks('https://a.example.com\nhttps://www.a.example.com/\nhttps://a.example.com/#top');
+    expect(urls).toEqual(['https://a.example.com/']);
+  });
+
+  it('never lets a script or data URL through, and reports it', () => {
+    const { urls, invalid } = parseImportLinks('javascript:alert(1)\ndata:text/html,hi\nftp://files.example.com\nhttps://ok.example.com');
+    expect(urls).toEqual(['https://ok.example.com/']);
+    expect(invalid).toEqual(['javascript:alert(1', 'data:text/html', 'ftp://files.example.com']); // wrapping punctuation is trimmed first
+  });
+
+  it('ignores ordinary words and refuses links with credentials', () => {
+    const { urls, invalid } = parseImportLinks('hello world 42\nhttps://user:pw@a.example.com');
+    expect(urls).toEqual([]);
+    expect(invalid).toHaveLength(1);
+  });
+
+  it(`stops at ${IMPORT_MAX_LINKS} and counts the rest`, () => {
+    const text = Array.from({ length: IMPORT_MAX_LINKS + 3 }, (_, i) => `https://s${i}.example.com`).join('\n');
+    const parsed = parseImportLinks(text);
+    expect(parsed.urls).toHaveLength(IMPORT_MAX_LINKS);
+    expect(parsed.overflow).toBe(3);
+  });
+});
+
+describe('displayImage', () => {
+  it("prefers the member's cover and falls back to the automatic screenshot", () => {
+    expect(displayImage({ coverImage: 'cover', autoScreenshot: 'shot' })).toBe('cover');
+    expect(displayImage({ coverImage: null, autoScreenshot: 'shot' })).toBe('shot');
+    expect(displayImage({ coverImage: null, autoScreenshot: null })).toBeNull();
   });
 });

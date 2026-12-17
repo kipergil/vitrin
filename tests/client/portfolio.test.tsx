@@ -7,7 +7,7 @@ import PublicProject from '@/pages/PublicProject';
 
 const project = (over: Partial<Portfolio['projects'][number]>): Portfolio['projects'][number] => ({
   id: crypto.randomUUID(), title: 'Untitled', slug: 'untitled', summary: null, description: null, kind: 'app', status: 'published',
-  projectUrl: null, repoUrl: null, embedUrl: null, embedEnabled: false, embedHeight: 600, coverImage: null, featured: false,
+  projectUrl: null, repoUrl: null, embedUrl: null, embedEnabled: false, embedHeight: 600, coverImage: null, autoScreenshot: null, screenshotStatus: null, featured: false,
   feedbackEnabled: true, sortOrder: 0, categoryIds: [], dateCreated: '2026-01-01T00:00:00Z', dateUpdated: null, ...over,
 });
 
@@ -46,6 +46,22 @@ describe('public portfolio', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Ada Lovelace' })).toBeInTheDocument();
     expect(container.querySelector('[data-accent="cobalt"]')).not.toBeNull();
     expect(screen.getByRole('link', { name: /github/i })).toHaveAttribute('rel', expect.stringContaining('noopener'));
+  });
+
+  it('cards show the automatic screenshot when a project has no cover, and the cover when it has one', async () => {
+    const page = {
+      ...portfolio,
+      projects: [
+        project({ title: 'Shot only', slug: 'shot', autoScreenshot: 'auto-1' }),
+        project({ title: 'Covered', slug: 'covered', coverImage: 'cover-1', autoScreenshot: 'auto-2' }),
+      ],
+    };
+    serve({ '/api/public/u/ada': page });
+    const { container } = mount(<PublicPortfolio username="ada" />);
+    await screen.findByRole('heading', { level: 1 });
+    const sources = [...container.querySelectorAll('img')].map((img) => img.getAttribute('src'));
+    expect(sources).toEqual(expect.arrayContaining([expect.stringContaining('/api/files/auto-1'), expect.stringContaining('/api/files/cover-1')]));
+    expect(sources.some((src) => src?.includes('auto-2'))).toBe(false);
   });
 
   it('visitors can search, filter by category and sort', async () => {

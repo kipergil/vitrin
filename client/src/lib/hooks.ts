@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
-  Category, EmbedCheck, UrlPreview, Feedback, Me, Profile, Project, ProjectDetail, PublicPortfolio, PublicProject, Screenshot, SocialLink,
+  Category, EmbedCheck, ImportResult, UrlPreview, Feedback, Me, Profile, Project, ProjectDetail, PublicPortfolio, PublicProject, Screenshot, SocialLink,
 } from '@shared/types';
 import type { FeedbackStatus } from '@shared/enums';
 import { api } from './queryClient';
@@ -22,8 +22,25 @@ export function useMe() {
   const { isSignedIn } = useSession();
   return useQuery({ queryKey: keys.me, queryFn: () => api<Me>('/me'), enabled: isSignedIn });
 }
-export const useProjects = () => useQuery({ queryKey: keys.projects, queryFn: () => api<Project[]>('/projects') });
-export const useProject = (id: string) => useQuery({ queryKey: keys.project(id), queryFn: () => api<ProjectDetail>(`/projects/${id}`) });
+/**
+ * While a screenshot is queued the list re-reads itself every few seconds, so the
+ * image appears without a reload. Capped, so a capture that never lands does not poll forever.
+ */
+const whileCapturing = (data: Project[] | Project | undefined, fetches: number) =>
+  fetches < 60 && [data ?? []].flat().some((p) => p.screenshotStatus === 'pending') ? 5000 : false;
+
+export const useProjects = () =>
+  useQuery({
+    queryKey: keys.projects,
+    queryFn: () => api<Project[]>('/projects'),
+    refetchInterval: (q) => whileCapturing(q.state.data, q.state.dataUpdateCount),
+  });
+export const useProject = (id: string) =>
+  useQuery({
+    queryKey: keys.project(id),
+    queryFn: () => api<ProjectDetail>(`/projects/${id}`),
+    refetchInterval: (q) => whileCapturing(q.state.data, q.state.dataUpdateCount),
+  });
 export const useCategories = () => useQuery({ queryKey: keys.categories, queryFn: () => api<Category[]>('/categories') });
 export const useProfileLinks = () => useQuery({ queryKey: keys.links, queryFn: () => api<SocialLink[]>('/links') });
 export const useFeedback = () => useQuery({ queryKey: keys.feedback, queryFn: () => api<Feedback[]>('/feedback') });
@@ -48,6 +65,10 @@ export const useCreateProject = () =>
   useInvalidating((body: Record<string, unknown>) => api<ProjectDetail>('/projects', { method: 'POST', body }), [keys.projects, keys.me]);
 export const useUpdateProject = (id: string) =>
   useInvalidating((body: Record<string, unknown>) => api<ProjectDetail>(`/projects/${id}`, { method: 'PATCH', body }), [keys.projects, keys.me]);
+export const useImportLinks = () =>
+  useInvalidating((text: string) => api<ImportResult>('/projects/import', { method: 'POST', body: { text } }), [keys.projects, keys.me]);
+export const useRetakeScreenshot = (id: string) =>
+  useInvalidating((_: void) => api<ProjectDetail>(`/projects/${id}/auto-screenshot`, { method: 'POST' }), [keys.projects]);
 export const useDeleteProject = () =>
   useInvalidating((id: string) => api<void>(`/projects/${id}`, { method: 'DELETE' }), [keys.projects, keys.me, keys.feedback]);
 

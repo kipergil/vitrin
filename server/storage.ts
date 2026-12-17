@@ -13,7 +13,7 @@ import {
   updateItem,
   uploadFiles,
 } from '@directus/sdk';
-import type { FeedbackStatus, ImageVariant, LinkPlatform, PageAccent, PageLayout, ProjectKind, ProjectStatus, Tier } from '../shared/enums';
+import type { FeedbackStatus, ImageVariant, LinkPlatform, PageAccent, PageLayout, ProjectKind, ProjectStatus, ScreenshotStatus, Tier } from '../shared/enums';
 import { directusErrorCode, directusStatus, type DirectusClient } from './lib/directus';
 import { SchemaGuard } from './lib/schema-guard';
 
@@ -53,6 +53,9 @@ export interface ProjectRow {
   embed_enabled: boolean;
   embed_height?: number | null;
   cover_image: string | null;
+  auto_screenshot?: string | null;
+  screenshot_status?: ScreenshotStatus | null;
+  screenshot_at?: string | null;
   featured: boolean;
   feedback_enabled: boolean;
   sort_order: number | null;
@@ -117,8 +120,8 @@ const F = {
   profiles: ['id', 'owner', 'username', 'display_name', 'headline', 'bio', 'avatar', 'accent', 'layout', 'is_public'],
   projects: [
     'id', 'owner', 'title', 'slug', 'summary', 'description', 'kind', 'status', 'project_url', 'repo_url',
-    'embed_url', 'embed_enabled', 'embed_height', 'cover_image', 'featured', 'feedback_enabled', 'sort_order',
-    'date_created', 'date_updated',
+    'embed_url', 'embed_enabled', 'embed_height', 'cover_image', 'auto_screenshot', 'screenshot_status', 'screenshot_at',
+    'featured', 'feedback_enabled', 'sort_order', 'date_created', 'date_updated',
   ],
   categories: ['id', 'owner', 'name', 'slug', 'sort_order'],
   projectCategories: ['id', 'project', 'category'],
@@ -248,6 +251,22 @@ export class Storage {
   getProjectBySlug(owner: string, slug: string) {
     return this.one<ProjectRow>(C.projects, F.projects, { _and: [{ owner: { _eq: owner } }, { slug: { _eq: slug } }] });
   }
+  /**
+   * Projects the screenshot job should look at: a link, and either never tried,
+   * queued, or failed before `retryFailedBefore`. Oldest first. Optionally one member's.
+   */
+  listProjectsNeedingScreenshot(opts: { owner?: string; retryFailedBefore: string; limit: number }) {
+    const due: Filter = {
+      _or: [
+        { screenshot_status: { _null: true } },
+        { screenshot_status: { _eq: 'pending' } },
+        { _and: [{ screenshot_status: { _eq: 'failed' } }, { screenshot_at: { _lt: opts.retryFailedBefore } }] },
+      ],
+    };
+    const clauses: Filter[] = [{ project_url: { _nnull: true } }, { project_url: { _neq: '' } }, due];
+    if (opts.owner) clauses.push({ owner: { _eq: opts.owner } });
+    return this.list<ProjectRow>(C.projects, F.projects, { filter: { _and: clauses }, sort: ['date_created'], limit: opts.limit });
+  }
   countProjects(owner: string) {
     return this.count(C.projects, { owner: { _eq: owner } });
   }
@@ -370,6 +389,17 @@ export class Storage {
     form.append('file', new Blob([bytes as BlobPart], { type: mime }), filename);
     const file = (await this.client.request(uploadFiles(form, { fields: ['id'] }))) as { id: string };
     await this.insert(C.uploads, F.uploads, { owner, file: file.id });
+    return file.id;
+  }
+  /**
+   * An image the app made itself (the screenshot job). No ledger row: it is not a
+   * member's upload, does not count against their quota, and cannot be picked as a cover.
+   */
+  async uploadSystemImage(bytes: Uint8Array, filename: string, mime: string): Promise<string> {
+    const form = new FormData();
+    form.append('title', filename);
+    form.append('file', new Blob([bytes as BlobPart], { type: mime }), filename);
+    const file = (await this.client.request(uploadFiles(form, { fields: ['id'] }))) as { id: string };
     return file.id;
   }
   countUploadsSince(owner: string, sinceIso: string) {

@@ -108,6 +108,15 @@ export function fileField(field: string, o: { note?: string } = {}): FieldDef {
   };
 }
 
+export function timestampField(field: string, o: { note?: string } = {}): FieldDef {
+  return {
+    field,
+    type: 'timestamp',
+    meta: { required: false, note: o.note ?? null, interface: 'datetime', readonly: true },
+    schema: { is_nullable: true },
+  };
+}
+
 export function dateCreatedField(field = 'date_created'): FieldDef {
   return {
     field,

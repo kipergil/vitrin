@@ -1,8 +1,8 @@
-import { ArrowLeft, CircleAlert, CircleCheck, ImagePlus, Loader2, Trash2 } from 'lucide-react';
+import { ArrowLeft, Camera, CircleAlert, CircleCheck, ImagePlus, Loader2, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Link, useLocation } from 'wouter';
-import { ProjectKind, ProjectStatus } from '@shared/enums';
+import { ProjectKind, ProjectStatus, ScreenshotStatus } from '@shared/enums';
 import type { ProjectDetail } from '@shared/types';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -16,9 +16,57 @@ import { Field, NativeSelect, ToggleRow } from '@/components/Field';
 import { IMAGE_ACCEPT, ImagePicker } from '@/components/ImagePicker';
 import { LinksEditor } from '@/components/LinksEditor';
 import { LockedHint } from '@/components/LockedHint';
-import { useAddScreenshot, useCategories, useDeleteProject, useDeleteScreenshot, useEmbedCheck, useMe, useProject, useUpdateProject } from '@/lib/hooks';
+import { useAddScreenshot, useCategories, useDeleteProject, useDeleteScreenshot, useEmbedCheck, useMe, useProject, useRetakeScreenshot, useUpdateProject } from '@/lib/hooks';
 import { errorMessage } from '@/lib/queryClient';
 import { imageUrl } from '@/lib/utils';
+
+/**
+ * The screenshot the job takes of the project's link. It is not the cover and
+ * not in the gallery: it fills in for the cover when there is none.
+ */
+function AutoScreenshot({ project, usedAsCover, linkChanged }: { project: ProjectDetail; usedAsCover: boolean; linkChanged: boolean }) {
+  const retake = useRetakeScreenshot(project.id);
+  const status = project.screenshotStatus;
+  const busy = status === 'pending' || retake.isPending;
+  return (
+    <div className="space-y-2">
+      <div className="flex items-baseline justify-between gap-3">
+        <span className="text-sm font-medium">Automatic screenshot</span>
+        <span className="text-xs text-muted-foreground">{usedAsCover ? 'Shown as the cover while none is set' : 'Your cover is shown instead'}</span>
+      </div>
+      <div className="flex flex-wrap items-start gap-4">
+        <div className="aspect-[16/10] w-48 overflow-hidden rounded-md border bg-muted">
+          {project.autoScreenshot ? (
+            <img src={imageUrl(project.autoScreenshot, 'thumb')} alt="Automatic screenshot of the project page" className={busy ? 'h-full w-full object-cover opacity-50' : 'h-full w-full object-cover'} />
+          ) : busy ? (
+            <Skeleton className="h-full w-full rounded-none" />
+          ) : (
+            <span className="grid h-full w-full place-items-center px-3 text-center text-xs text-muted-foreground">
+              {project.projectUrl ? 'Not taken yet' : 'Add the project link to get one'}
+            </span>
+          )}
+        </div>
+        <div className="space-y-2 text-sm">
+          <p className="flex items-center gap-1.5 text-muted-foreground" role="status">
+            {busy && <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden />}
+            {busy ? 'Taking a screenshot…' : status ? ScreenshotStatus.labels[status] : 'Not taken yet'}
+            {status === 'failed' && !busy && ' — retried automatically within a day'}
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={!project.projectUrl || busy || linkChanged}
+            onClick={() => retake.mutate(undefined, { onError: (error) => toast.error(errorMessage(error)) })}
+          >
+            <Camera /> {project.autoScreenshot ? 'Take a new one' : 'Take it now'}
+          </Button>
+          {linkChanged && <p className="text-xs text-muted-foreground">Save the new link first.</p>}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 type Draft = Pick<
   ProjectDetail,
@@ -197,6 +245,7 @@ export default function ProjectEditor({ id }: { id: string }) {
         <Field label="Cover image" htmlFor="pe-cover">
           <ImagePicker label="cover image" value={draft.coverImage} onChange={(v) => set('coverImage', v)} />
         </Field>
+        <AutoScreenshot project={project.data} usedAsCover={!draft.coverImage} linkChanged={(draft.projectUrl ?? '') !== (project.data.projectUrl ?? '')} />
         <div className="space-y-2">
           <span className="text-sm font-medium">Screenshots</span>
           <Screenshots project={project.data} max={limits.maxScreenshotsPerProject} />

@@ -23,7 +23,17 @@ const forbidden = (what: string) =>
   json(403, { errors: [{ message: `You don't have permission to access ${what} or it does not exist.`, extensions: { code: 'FORBIDDEN' } }] });
 
 function json(status: number, body: unknown): Response {
-  return new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+  // Like Directus: a 204 carries no body and no content type.
+  if (status === 204) return new Response(null, { status });
+  return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+}
+
+/** Every field a filter names, so the fake can reject unknown ones the way Directus does. */
+function filterFields(filter: any): string[] {
+  if (!filter || typeof filter !== 'object') return [];
+  return Object.entries(filter).flatMap(([key, rule]: [string, any]) =>
+    key === '_and' || key === '_or' ? rule.flatMap(filterFields) : [key],
+  );
 }
 
 function matches(row: Row, filter: any): boolean {
@@ -40,6 +50,7 @@ function matches(row: Row, filter: any): boolean {
         case '_null': return (value === null) === Boolean(arg);
         case '_nnull': return (value !== null) === Boolean(arg);
         case '_gte': return value !== null && value >= arg;
+        case '_lt': return value !== null && value < arg;
         default: throw new Error(`fake-directus: unsupported operator ${op}`);
       }
     });
@@ -70,6 +81,26 @@ export class FakeDirectus {
     for (const row of this.rows.get(collection)!) row[field] ??= defaultValue;
   }
 
+  /** Files Directus holds: id → size in bytes. */
+  storedFiles = new Map<string, number>();
+
+  private async files(method: string, id: string | undefined, init?: RequestInit): Promise<Response> {
+    this.calls.push({ method, collection: 'directus_files', fields: [], payload: null, status: 200 });
+    if (method === 'POST' && !id) {
+      const form = init?.body as FormData;
+      const file = form.get('file') as Blob | null;
+      if (!file) return json(400, { errors: [{ message: 'No file' }] });
+      const fileId = randomUUID();
+      this.storedFiles.set(fileId, file.size);
+      return json(200, { data: { id: fileId } });
+    }
+    if (method === 'DELETE' && id) {
+      this.storedFiles.delete(id);
+      return json(204, null);
+    }
+    return json(405, { errors: [{ message: 'Method not allowed' }] });
+  }
+
   table(collection: string): Row[] {
     return this.rows.get(collection)!;
   }
@@ -83,6 +114,7 @@ export class FakeDirectus {
     const url = new URL(typeof input === 'string' || input instanceof URL ? input.toString() : input.url);
     const method = (init?.method ?? 'GET').toUpperCase();
     const [, root, collection, id] = url.pathname.split('/');
+    if (root === 'files') return this.files(method, collection, init);
     if (root !== 'items' || !collection) return json(404, { errors: [{ message: 'Route not found', extensions: { code: 'ROUTE_NOT_FOUND' } }] });
 
     const fields = (url.searchParams.get('fields') ?? '').split(',').filter(Boolean);
@@ -104,7 +136,7 @@ export class FakeDirectus {
       json(400, { errors: [{ message: `Value for field "${field}" has to be unique.`, extensions: { code: 'RECORD_NOT_UNIQUE', field } }] });
 
     if (method === 'GET') {
-      const bad = unknown(fields);
+      const bad = unknown([...fields, ...filterFields(filter)]);
       if (bad) return done(forbidden(`field "${bad}" in collection "${collection}"`));
       let found = table.filter((r) => matches(r, filter));
       if (url.searchParams.has('aggregate')) return done(json(200, { data: [{ count: String(found.length) }] }));
@@ -170,7 +202,8 @@ export function vitrinSchema(opts: { without?: Record<string, string[]> } = {}):
   def(
     'vitrin_projects',
     ['owner', 'title', 'slug', 'summary', 'description', 'kind', 'status', 'project_url', 'repo_url', 'embed_url', 'embed_enabled',
-      'embed_height', 'cover_image', 'featured', 'feedback_enabled', 'sort_order', 'date_created', 'date_updated'],
+      'embed_height', 'cover_image', 'auto_screenshot', 'screenshot_status', 'screenshot_at', 'featured', 'feedback_enabled',
+      'sort_order', 'date_created', 'date_updated'],
     { defaults: { kind: 'app', status: 'draft', embed_enabled: false, featured: false, feedback_enabled: true, sort_order: 0 } },
   );
   def('vitrin_categories', ['owner', 'name', 'slug', 'sort_order', 'date_created']);

@@ -1,9 +1,10 @@
-import { ExternalLink, Plus, Sparkles } from 'lucide-react';
+import { ExternalLink, ListPlus, Plus, Sparkles } from 'lucide-react';
+import { displayImage, IMPORT_MAX_LINKS, parseImportLinks } from '@shared/logic';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Link, useLocation } from 'wouter';
 import { ProjectKind } from '@shared/enums';
-import type { Project } from '@shared/types';
+import type { ImportResult, Project } from '@shared/types';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -15,7 +16,7 @@ import { PageHeader, UsageMeter } from '@/components/AppShell';
 import { DisclosureSection } from '@/components/DisclosureSection';
 import { Field, NativeSelect } from '@/components/Field';
 import { LockedHint } from '@/components/LockedHint';
-import { useCreateProject, useMe, useProjects, useUpdateProject, useUrlPreview } from '@/lib/hooks';
+import { useCreateProject, useImportLinks, useMe, useProjects, useUpdateProject, useUrlPreview } from '@/lib/hooks';
 import { errorMessage } from '@/lib/queryClient';
 import { imageUrl } from '@/lib/utils';
 
@@ -163,14 +164,134 @@ function NewProjectDialog({ disabled }: { disabled: boolean }) {
   );
 }
 
+/**
+ * Paste a list of links; each becomes a draft titled and described from its page.
+ * The count under the box comes from the same parser the server uses, so what it
+ * promises is what gets imported.
+ */
+function ImportLinksDialog({ disabled, room }: { disabled: boolean; room: number }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState('');
+  const [result, setResult] = useState<ImportResult | null>(null);
+  const importLinks = useImportLinks();
+  const parsed = parseImportLinks(text);
+  const found = parsed.urls.length;
+
+  function close(next: boolean) {
+    setOpen(next);
+    if (!next) {
+      setText('');
+      setResult(null);
+      importLinks.reset();
+    }
+  }
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    importLinks.mutate(text, {
+      onSuccess: (r) => setResult(r),
+      onError: (error) => toast.error(errorMessage(error)),
+    });
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={close}>
+      <DialogTrigger asChild>
+        <Button variant="outline" disabled={disabled}>
+          <ListPlus /> Import links
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Import links</DialogTitle>
+          <DialogDescription>
+            Paste up to {IMPORT_MAX_LINKS} links, one per line. Each becomes a draft with its page&rsquo;s title and description, and a
+            screenshot is taken in the background.
+          </DialogDescription>
+        </DialogHeader>
+        {result ? (
+          <div className="space-y-4">
+            <p className="font-medium">
+              <span className="tabular-nums">{result.created.length}</span> {result.created.length === 1 ? 'draft' : 'drafts'} created
+              {result.created.length > 0 && <span className="font-normal text-muted-foreground"> — screenshots are on their way.</span>}
+            </p>
+            {result.created.length > 0 && (
+              <ul className="max-h-48 space-y-1 overflow-y-auto text-sm">
+                {result.created.map((p) => (
+                  <li key={p.id} className="truncate">
+                    <Link href={`/dashboard/projects/${p.id}`} className="hover:underline">
+                      {p.title}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {(result.skipped.length > 0 || result.invalid.length > 0 || result.overflow > 0) && (
+              <div className="space-y-1 rounded-md border bg-muted/50 p-3 text-sm">
+                <p className="font-medium">Not imported</p>
+                <ul className="max-h-40 space-y-1 overflow-y-auto text-muted-foreground">
+                  {result.skipped.map((s) => (
+                    <li key={s.url} className="break-all">
+                      {s.url} — {s.reason}
+                    </li>
+                  ))}
+                  {result.invalid.map((t) => (
+                    <li key={t} className="break-all">
+                      {t} — not a usable link
+                    </li>
+                  ))}
+                  {result.overflow > 0 && <li>{`${result.overflow} more beyond the ${IMPORT_MAX_LINKS}-link limit — import them in a second batch`}</li>}
+                </ul>
+              </div>
+            )}
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => { setResult(null); setText(''); }}>
+                Import more
+              </Button>
+              <Button type="button" onClick={() => close(false)}>
+                Done
+              </Button>
+            </DialogFooter>
+          </div>
+        ) : (
+          <form onSubmit={submit} className="space-y-4">
+            <Field label="Links" htmlFor="import-links">
+              <Textarea
+                id="import-links"
+                autoFocus
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                placeholder={'https://my-app.vercel.app\nhttps://github.com/me/script\nexample.com/widget'}
+                className="min-h-[180px] font-mono text-sm"
+                maxLength={20000}
+              />
+            </Field>
+            <p className="text-sm text-muted-foreground" aria-live="polite">
+              <span className="tabular-nums">{found}</span> {found === 1 ? 'link' : 'links'} found
+              {parsed.overflow > 0 && `, ${parsed.overflow} over the limit`}
+              {parsed.invalid.length > 0 && `, ${parsed.invalid.length} not usable`}
+              {found > room && ` — your plan has room for ${room} more`}
+            </p>
+            <DialogFooter>
+              <Button type="submit" disabled={!found || importLinks.isPending}>
+                {importLinks.isPending ? 'Reading pages…' : `Import ${found || ''} as drafts`.replace('  ', ' ')}
+              </Button>
+            </DialogFooter>
+          </form>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function ProjectRow({ project, username }: { project: Project; username: string }) {
   const update = useUpdateProject(project.id);
   const published = project.status === 'published';
   return (
     <li className="flex items-center gap-4 py-4">
       <Link href={`/dashboard/projects/${project.id}`} className="pressable block aspect-[16/10] w-24 shrink-0 overflow-hidden rounded-md border bg-muted sm:w-32" aria-label={`Edit ${project.title}`}>
-        {project.coverImage ? (
-          <img src={imageUrl(project.coverImage, 'thumb')} alt="" className="h-full w-full object-cover" />
+        {displayImage(project) ? (
+          <img src={imageUrl(displayImage(project)!, 'thumb')} alt="" className="h-full w-full object-cover" />
         ) : (
           <span aria-hidden className="grid h-full w-full place-items-center font-display text-2xl font-semibold text-muted-foreground/60">
             {project.title.slice(0, 1).toUpperCase()}
@@ -237,7 +358,10 @@ export default function Dashboard() {
         action={
           <div className="flex items-end gap-6">
             {me.data && <UsageMeter label="Projects" used={me.data.usage.projects} max={me.data.limits.maxProjects} />}
-            <NewProjectDialog disabled={atLimit || !me.data} />
+            <div className="flex gap-2">
+              <ImportLinksDialog disabled={atLimit || !me.data} room={me.data ? Math.max(0, me.data.limits.maxProjects - me.data.usage.projects) : 0} />
+              <NewProjectDialog disabled={atLimit || !me.data} />
+            </div>
           </div>
         }
       />
