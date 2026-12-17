@@ -82,7 +82,8 @@ export function contentSecurityPolicy(config: Pick<AppConfig, 'clerkPublishableK
       fontSrc: ["'self'", 'data:'],
       workerSrc: ["'self'", 'blob:'],
       // Members embed their own sites and dashboards (Power BI, …): any https origin, always sandboxed by the client.
-      frameSrc: ['https:'],
+      // 'self' is the dashboard's Preview tab framing the member's own public page.
+      frameSrc: ["'self'", 'https:'],
     },
   };
 }

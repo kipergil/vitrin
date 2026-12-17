@@ -7,6 +7,7 @@ import { SignInCard, SignUpCard, useSession } from '@/lib/auth';
 import Billing from '@/pages/Billing';
 import Categories from '@/pages/Categories';
 import Dashboard from '@/pages/Dashboard';
+import Preview from '@/pages/Preview';
 import FeedbackInbox from '@/pages/FeedbackInbox';
 import Landing from '@/pages/Landing';
 import ProjectEditor from '@/pages/ProjectEditor';
@@ -77,6 +78,11 @@ export default function App() {
       <Route path="/dashboard/page">
         <Members>
           <YourPage />
+        </Members>
+      </Route>
+      <Route path="/dashboard/preview">
+        <Members>
+          <Preview />
         </Members>
       </Route>
       <Route path="/dashboard/feedback">

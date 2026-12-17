@@ -1,7 +1,8 @@
-import { ExternalLink, Moon, Sun } from 'lucide-react';
+import { Moon, Sun } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'wouter';
 import { Button } from '@/components/ui/button';
+import { ProfileLink } from '@/components/ProfileLink';
 import { AccountButton } from '@/lib/auth';
 import { useFeedback, useMe } from '@/lib/hooks';
 import { toggleTheme } from '@/lib/theme';
@@ -31,11 +32,12 @@ const NAV = [
   { href: '/dashboard', label: 'Projects' },
   { href: '/dashboard/categories', label: 'Categories' },
   { href: '/dashboard/page', label: 'Your page' },
+  { href: '/dashboard/preview', label: 'Preview' },
   { href: '/dashboard/feedback', label: 'Feedback' },
   { href: '/dashboard/billing', label: 'Plan' },
 ];
 
-/** The member area frame: wordmark, section nav, link to the live page. */
+/** The member area frame: wordmark, section nav, and the always-visible public link. */
 export function AppShell({ children }: { children: ReactNode }) {
   const [location] = useLocation();
   const me = useMe();
@@ -47,15 +49,9 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="min-h-dvh">
       <header className="sticky top-0 z-sticky border-b bg-background/85 backdrop-blur">
         <div className="container flex h-14 items-center justify-between gap-4">
-          <Wordmark />
-          <div className="flex items-center gap-1">
-            {me.data && (
-              <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
-                <a href={`/u/${me.data.profile.username}`} target="_blank" rel="noreferrer">
-                  /u/{me.data.profile.username} <ExternalLink />
-                </a>
-              </Button>
-            )}
+          <Wordmark className="shrink-0" />
+          <div className="flex min-w-0 items-center gap-1">
+            {me.data && <ProfileLink username={me.data.profile.username} />}
             <ThemeToggle />
             <AccountButton />
           </div>

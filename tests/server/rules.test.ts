@@ -206,7 +206,8 @@ describe('public visibility', () => {
     expect(res.text).toContain('Charts &quot;R&quot; &lt;us&gt;');
     expect(res.text).not.toContain('<us>');
     expect(res.headers['content-security-policy']).toContain("default-src 'self'");
-    expect(res.headers['content-security-policy']).toContain('frame-src https:');
+    expect(res.headers['content-security-policy']).toContain("frame-src 'self' https:");
+    expect(res.headers['content-security-policy']).toContain("frame-ancestors 'self'");
     expect((await request(h.app).get('/u/nobody-here')).status).toBe(404);
   });
 });

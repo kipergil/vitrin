@@ -435,9 +435,9 @@ export default function Dashboard() {
         title="Projects"
         description="Everything in your window. Drafts stay private until you publish them."
         action={
-          <div className="flex items-end gap-6">
+          <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
             {me.data && <UsageMeter label="Projects" used={me.data.usage.projects} max={me.data.limits.maxProjects} />}
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <ImportLinksDialog disabled={atLimit || !me.data} room={me.data ? Math.max(0, me.data.limits.maxProjects - me.data.usage.projects) : 0} />
               <NewProjectDialog disabled={atLimit || !me.data} />
             </div>
