@@ -1,0 +1,139 @@
+@import '@fontsource-variable/fraunces/full.css';
+@import '@fontsource-variable/hanken-grotesk';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Every colour is defined here, as bare HSL channels, and redefined under
+ * .dark. Components never carry a literal colour.
+ */
+@layer base {
+  :root {
+    --background: 40 33% 96%;
+    --foreground: 24 14% 10%;
+    --card: 40 40% 99%;
+    --card-foreground: 24 14% 10%;
+    --muted: 38 22% 90%;
+    --muted-foreground: 26 8% 38%;
+    --border: 34 18% 82%;
+    --input: 34 18% 74%;
+    --ring: 24 14% 10%;
+    --primary: 24 14% 10%;
+    --primary-foreground: 40 33% 96%;
+    --secondary: 38 24% 88%;
+    --secondary-foreground: 24 14% 14%;
+    --accent: 44 90% 60%;
+    --accent-foreground: 24 14% 10%;
+    --destructive: 4 70% 44%;
+    --destructive-foreground: 0 0% 100%;
+    --success: 152 48% 30%;
+    --warning: 32 88% 38%;
+
+    --radius: 0.5rem;
+
+    /* The one z-index scale. */
+    --z-base: 0;
+    --z-raised: 10;
+    --z-sticky: 100;
+    --z-overlay: 200;
+    --z-modal: 300;
+    --z-toast: 400;
+
+    /* The one easing curve and base duration. */
+    --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --duration: 200ms;
+  }
+
+  .dark {
+    --background: 24 10% 7%;
+    --foreground: 40 28% 92%;
+    --card: 24 9% 10%;
+    --card-foreground: 40 28% 92%;
+    --muted: 24 8% 15%;
+    --muted-foreground: 36 10% 64%;
+    --border: 24 8% 20%;
+    --input: 24 8% 28%;
+    --ring: 40 28% 92%;
+    --primary: 40 28% 92%;
+    --primary-foreground: 24 10% 7%;
+    --secondary: 24 8% 16%;
+    --secondary-foreground: 40 28% 92%;
+    --accent: 44 86% 58%;
+    --accent-foreground: 24 14% 8%;
+    --destructive: 4 72% 60%;
+    --destructive-foreground: 24 10% 7%;
+    --success: 152 44% 56%;
+    --warning: 36 90% 60%;
+  }
+
+  /* Page accents a member picks for their public page. They only move --primary and --ring. */
+  [data-accent='cobalt'] { --primary: 222 76% 40%; --primary-foreground: 0 0% 100%; --ring: 222 76% 40%; }
+  [data-accent='forest'] { --primary: 156 52% 24%; --primary-foreground: 0 0% 100%; --ring: 156 52% 24%; }
+  [data-accent='ember'] { --primary: 14 78% 42%; --primary-foreground: 0 0% 100%; --ring: 14 78% 42%; }
+  [data-accent='plum'] { --primary: 292 40% 34%; --primary-foreground: 0 0% 100%; --ring: 292 40% 34%; }
+  .dark [data-accent='cobalt'] { --primary: 218 92% 72%; --primary-foreground: 24 10% 7%; --ring: 218 92% 72%; }
+  .dark [data-accent='forest'] { --primary: 152 48% 60%; --primary-foreground: 24 10% 7%; --ring: 152 48% 60%; }
+  .dark [data-accent='ember'] { --primary: 16 90% 66%; --primary-foreground: 24 10% 7%; --ring: 16 90% 66%; }
+  .dark [data-accent='plum'] { --primary: 292 60% 76%; --primary-foreground: 24 10% 7%; --ring: 292 60% 76%; }
+
+  * {
+    @apply border-border;
+  }
+  html {
+    color-scheme: light;
+    -webkit-text-size-adjust: 100%;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+  body {
+    @apply min-h-dvh bg-background font-sans text-foreground antialiased;
+    font-feature-settings: 'ss01', 'cv11';
+  }
+  h1, h2, h3 {
+    @apply font-display tracking-tight;
+    font-variation-settings: 'opsz' 96, 'SOFT' 40;
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+
+  /* Every interactive element gets a visible focus ring… */
+  :where(a, button, input, select, textarea, summary, [role='button'], [role='switch'], [tabindex]):focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+    border-radius: calc(var(--radius) - 2px);
+  }
+  /* …and the same base transition. */
+  :where(a, button, input, select, textarea, summary, [role='button'], [role='switch']) {
+    transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+    transition-timing-function: var(--ease);
+    transition-duration: var(--duration);
+  }
+}
+
+@layer utilities {
+  /* Digits that line up in columns, counters and meters. */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  /* Pressed state for anything clickable that is not a Button. */
+  .pressable:active {
+    transform: scale(0.98);
+  }
+  .eyebrow {
+    @apply text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

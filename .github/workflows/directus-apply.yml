@@ -1,0 +1,38 @@
+name: Apply Directus schema
+
+# A schema migration is a separate step from a deploy. This makes it one click
+# (Actions → Apply Directus schema → Run workflow) instead of someone's memory.
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Only print what would change
+        type: boolean
+        default: false
+      permissions:
+        description: Also apply permissions and flows
+        type: boolean
+        default: true
+
+concurrency: directus-apply
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    env:
+      DIRECTUS_URL: ${{ secrets.DIRECTUS_URL }}
+      DIRECTUS_ADMIN_TOKEN: ${{ secrets.DIRECTUS_ADMIN_TOKEN }}
+      DIRECTUS_SERVICE_TOKEN: ${{ secrets.DIRECTUS_SERVICE_TOKEN }}
+      FLAGS: ${{ inputs.dry_run && '--dry-run' || '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run directus:schema:apply -- $FLAGS
+      - if: ${{ inputs.permissions }}
+        run: npm run directus:permissions:apply -- $FLAGS
+      - if: ${{ inputs.permissions }}
+        run: npm run directus:flows:apply -- $FLAGS

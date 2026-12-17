@@ -1,0 +1,20 @@
+{
+  "name": "vitrin-directus",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "CLI that applies the Vitrin schema, permissions and flows to a Directus 11 instance. Never imported by the server.",
+  "scripts": {
+    "schema:apply": "tsx --env-file-if-exists=../.env src/cli.ts schema",
+    "permissions:apply": "tsx --env-file-if-exists=../.env src/cli.ts permissions",
+    "flows:apply": "tsx --env-file-if-exists=../.env src/cli.ts flows"
+  },
+  "dependencies": {
+    "@directus/sdk": "^18.0.0",
+    "tsx": "^4.19.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "typescript": "^5.7.2"
+  }
+}

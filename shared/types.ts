@@ -1,0 +1,129 @@
+import type { FeedbackStatus, LinkPlatform, PageAccent, PageLayout, ProjectKind, ProjectStatus, Tier } from './enums';
+import type { TierLimits } from './limits';
+
+/** API shapes (camelCase). Storage rows are snake_case and never leave the server. */
+
+export interface Profile {
+  id: string;
+  username: string;
+  displayName: string;
+  headline: string | null;
+  bio: string | null;
+  avatar: string | null;
+  accent: PageAccent;
+  layout: PageLayout;
+  isPublic: boolean;
+}
+
+export interface Category {
+  id: string;
+  name: string;
+  slug: string;
+  sortOrder: number;
+}
+
+export interface SocialLink {
+  id: string;
+  platform: LinkPlatform;
+  url: string;
+  label: string | null;
+  projectId: string | null;
+  sortOrder: number;
+}
+
+export interface Screenshot {
+  id: string;
+  file: string;
+  caption: string | null;
+  sortOrder: number;
+}
+
+export interface Project {
+  id: string;
+  title: string;
+  slug: string;
+  summary: string | null;
+  description: string | null;
+  kind: ProjectKind;
+  status: ProjectStatus;
+  projectUrl: string | null;
+  repoUrl: string | null;
+  embedUrl: string | null;
+  embedEnabled: boolean;
+  embedHeight: number;
+  coverImage: string | null;
+  featured: boolean;
+  feedbackEnabled: boolean;
+  sortOrder: number;
+  categoryIds: string[];
+  dateCreated: string | null;
+  dateUpdated: string | null;
+}
+
+export interface ProjectDetail extends Project {
+  screenshots: Screenshot[];
+  links: SocialLink[];
+}
+
+export interface Feedback {
+  id: string;
+  projectId: string;
+  projectTitle: string | null;
+  authorName: string | null;
+  authorEmail: string | null;
+  rating: number | null;
+  message: string;
+  status: FeedbackStatus;
+  dateCreated: string | null;
+}
+
+export interface Usage {
+  projects: number;
+  categories: number;
+  embeds: number;
+  feedbackThisMonth: number;
+}
+
+export interface Me {
+  id: string;
+  email: string | null;
+  tier: Tier;
+  isAdmin: boolean;
+  limits: TierLimits;
+  usage: Usage;
+  profile: Profile;
+  billingEnabled: boolean;
+}
+
+export interface PublicPortfolio {
+  profile: Omit<Profile, 'isPublic'>;
+  links: SocialLink[];
+  categories: Category[];
+  projects: Project[];
+  showBranding: boolean;
+}
+
+export interface PublicProject {
+  profile: Omit<Profile, 'isPublic'>;
+  project: ProjectDetail;
+  categories: Category[];
+  showBranding: boolean;
+}
+
+export interface AppStatus {
+  status: 'healthy' | 'degraded' | 'down';
+  pendingFields: string[];
+  checkedAt: string;
+}
+
+export interface EmbedCheck {
+  url: string;
+  embeddable: boolean;
+  reason: string | null;
+}
+
+export interface ApiError {
+  error: string;
+  code?: string;
+  issues?: { path: string; message: string }[];
+}

@@ -1,0 +1,197 @@
+import { ExternalLink, Plus } from 'lucide-react';
+import { useState } from 'react';
+import { toast } from 'sonner';
+import { Link, useLocation } from 'wouter';
+import { ProjectKind } from '@shared/enums';
+import type { Project } from '@shared/types';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Switch } from '@/components/ui/switch';
+import { Textarea } from '@/components/ui/textarea';
+import { PageHeader, UsageMeter } from '@/components/AppShell';
+import { DisclosureSection } from '@/components/DisclosureSection';
+import { Field, NativeSelect } from '@/components/Field';
+import { LockedHint } from '@/components/LockedHint';
+import { useCreateProject, useMe, useProjects, useUpdateProject } from '@/lib/hooks';
+import { errorMessage } from '@/lib/queryClient';
+import { imageUrl } from '@/lib/utils';
+
+/** Creation asks for a title and what it is. Everything else waits in the editor or behind "More details". */
+function NewProjectDialog({ disabled }: { disabled: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [title, setTitle] = useState('');
+  const [kind, setKind] = useState<ProjectKind>('app');
+  const [projectUrl, setProjectUrl] = useState('');
+  const [summary, setSummary] = useState('');
+  const [repoUrl, setRepoUrl] = useState('');
+  const [, navigate] = useLocation();
+  const create = useCreateProject();
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    create.mutate(
+      { title, kind, ...(projectUrl && { projectUrl }), ...(summary && { summary }), ...(repoUrl && { repoUrl }) },
+      {
+        onSuccess: (project) => {
+          setOpen(false);
+          navigate(`/dashboard/projects/${project.id}`);
+        },
+        onError: (error) => toast.error(errorMessage(error)),
+      },
+    );
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button disabled={disabled}>
+          <Plus /> New project
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>New project</DialogTitle>
+          <DialogDescription>It starts as a draft. Add images, an embed and categories next.</DialogDescription>
+        </DialogHeader>
+        <form onSubmit={submit} className="space-y-4">
+          <Field label="Title" htmlFor="np-title">
+            <Input id="np-title" required maxLength={120} autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Sales dashboard" />
+          </Field>
+          <Field label="What is it?" htmlFor="np-kind">
+            <NativeSelect id="np-kind" value={kind} onChange={(e) => setKind(e.target.value as ProjectKind)}>
+              {ProjectKind.options.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </NativeSelect>
+          </Field>
+          <Field label="Link" htmlFor="np-url" hint="Where people can use it. Optional.">
+            <Input id="np-url" type="url" inputMode="url" placeholder="https://" value={projectUrl} onChange={(e) => setProjectUrl(e.target.value)} />
+          </Field>
+          <DisclosureSection title="More details" hint="One-line summary, repository">
+            <Field label="Summary" htmlFor="np-summary">
+              <Textarea id="np-summary" maxLength={240} value={summary} onChange={(e) => setSummary(e.target.value)} className="min-h-[72px]" />
+            </Field>
+            <Field label="Repository" htmlFor="np-repo">
+              <Input id="np-repo" type="url" inputMode="url" placeholder="https://github.com/you/project" value={repoUrl} onChange={(e) => setRepoUrl(e.target.value)} />
+            </Field>
+          </DisclosureSection>
+          <DialogFooter>
+            <Button type="submit" disabled={create.isPending || !title.trim()}>
+              {create.isPending ? 'Creating…' : 'Create draft'}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ProjectRow({ project, username }: { project: Project; username: string }) {
+  const update = useUpdateProject(project.id);
+  const published = project.status === 'published';
+  return (
+    <li className="flex items-center gap-4 py-4">
+      <Link href={`/dashboard/projects/${project.id}`} className="pressable block aspect-[16/10] w-24 shrink-0 overflow-hidden rounded-md border bg-muted sm:w-32" aria-label={`Edit ${project.title}`}>
+        {project.coverImage ? (
+          <img src={imageUrl(project.coverImage, 'thumb')} alt="" className="h-full w-full object-cover" />
+        ) : (
+          <span aria-hidden className="grid h-full w-full place-items-center font-display text-2xl font-semibold text-muted-foreground/60">
+            {project.title.slice(0, 1).toUpperCase()}
+          </span>
+        )}
+      </Link>
+      <div className="min-w-0 flex-1">
+        <Link href={`/dashboard/projects/${project.id}`} className="block truncate font-display text-lg font-semibold hover:underline">
+          {project.title}
+        </Link>
+        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+          <Badge variant="secondary">{ProjectKind.labels[project.kind]}</Badge>
+          {project.embedEnabled && <Badge variant="outline">Live embed</Badge>}
+          {project.featured && <Badge variant="outline">Featured</Badge>}
+        </div>
+      </div>
+      <label className="flex shrink-0 items-center gap-2 text-sm">
+        <span className={`hidden sm:inline ${published ? 'text-success' : 'text-muted-foreground'}`}>{published ? 'Published' : 'Draft'}</span>
+        <Switch
+          checked={published}
+          disabled={update.isPending}
+          aria-label={`${project.title} is ${published ? 'published' : 'a draft'}`}
+          onCheckedChange={(on) => update.mutate({ status: on ? 'published' : 'draft' }, { onError: (error) => toast.error(errorMessage(error)) })}
+        />
+      </label>
+      {published && (
+        <Button asChild variant="ghost" size="icon" className="hidden sm:inline-flex">
+          <a href={`/u/${username}/${project.slug}`} target="_blank" rel="noreferrer" aria-label={`View ${project.title} on your page`}>
+            <ExternalLink />
+          </a>
+        </Button>
+      )}
+    </li>
+  );
+}
+
+function RowsSkeleton() {
+  return (
+    <ul className="divide-y border-y" aria-busy="true" aria-label="Loading projects">
+      {Array.from({ length: 4 }, (_, i) => (
+        <li key={i} className="flex items-center gap-4 py-4">
+          <Skeleton className="aspect-[16/10] w-24 sm:w-32" />
+          <div className="flex-1 space-y-2">
+            <Skeleton className="h-5 w-48 max-w-full" />
+            <Skeleton className="h-5 w-24" />
+          </div>
+          <Skeleton className="h-6 w-28" />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export default function Dashboard() {
+  const me = useMe();
+  const projects = useProjects();
+  const atLimit = Boolean(me.data && me.data.usage.projects >= me.data.limits.maxProjects);
+
+  return (
+    <>
+      <PageHeader
+        title="Projects"
+        description="Everything in your window. Drafts stay private until you publish them."
+        action={
+          <div className="flex items-end gap-6">
+            {me.data && <UsageMeter label="Projects" used={me.data.usage.projects} max={me.data.limits.maxProjects} />}
+            <NewProjectDialog disabled={atLimit || !me.data} />
+          </div>
+        }
+      />
+      {atLimit && me.data && (
+        <div className="mb-6">
+          <LockedHint>{`Your plan includes ${me.data.limits.maxProjects} projects.`}</LockedHint>
+        </div>
+      )}
+      {projects.isLoading || !me.data ? (
+        <RowsSkeleton />
+      ) : projects.isError ? (
+        <p role="alert" className="text-destructive">
+          {errorMessage(projects.error)}
+        </p>
+      ) : projects.data!.length === 0 ? (
+        <div className="rounded-lg border border-dashed px-6 py-16 text-center">
+          <h2 className="text-2xl font-semibold">The window is empty</h2>
+          <p className="mx-auto mt-2 max-w-sm text-muted-foreground">Add the first thing you have built — an app, a script, a dashboard. It takes a title to start.</p>
+        </div>
+      ) : (
+        <ul className="divide-y border-y">
+          {projects.data!.map((p) => (
+            <ProjectRow key={p.id} project={p} username={me.data!.profile.username} />
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
