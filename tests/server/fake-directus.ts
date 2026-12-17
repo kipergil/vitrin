@@ -36,6 +36,8 @@ function filterFields(filter: any): string[] {
   );
 }
 
+class InvalidQuery extends Error {}
+
 function matches(row: Row, filter: any): boolean {
   if (!filter || typeof filter !== 'object') return true;
   return Object.entries(filter).every(([key, rule]: [string, any]) => {
@@ -45,7 +47,11 @@ function matches(row: Row, filter: any): boolean {
     return Object.entries(rule).every(([op, arg]: [string, any]) => {
       switch (op) {
         case '_eq': return value === arg || String(value) === String(arg);
-        case '_neq': return value !== arg;
+        case '_neq':
+          // Directus: "You can't filter for an empty string in _neq. Use _empty or _nempty instead."
+          if (arg === '') throw new InvalidQuery(`You can't filter for an empty string in "_neq". Use "_empty" or "_nempty" instead.`);
+          return value !== arg;
+        case '_nempty': return (value !== null && value !== '') === Boolean(arg);
         case '_in': return arg.includes(value);
         case '_null': return (value === null) === Boolean(arg);
         case '_nnull': return (value !== null) === Boolean(arg);
@@ -138,7 +144,13 @@ export class FakeDirectus {
     if (method === 'GET') {
       const bad = unknown([...fields, ...filterFields(filter)]);
       if (bad) return done(forbidden(`field "${bad}" in collection "${collection}"`));
-      let found = table.filter((r) => matches(r, filter));
+      let found: Row[];
+      try {
+        found = table.filter((r) => matches(r, filter));
+      } catch (error) {
+        if (!(error instanceof InvalidQuery)) throw error;
+        return done(json(400, { errors: [{ message: `Invalid query. ${error.message}`, extensions: { code: 'INVALID_QUERY' } }] }));
+      }
       if (url.searchParams.has('aggregate')) return done(json(200, { data: [{ count: String(found.length) }] }));
       const sort = (url.searchParams.get('sort') ?? '').split(',').filter(Boolean);
       for (const key of [...sort].reverse()) {

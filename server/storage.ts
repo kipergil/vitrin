@@ -263,7 +263,8 @@ export class Storage {
         { _and: [{ screenshot_status: { _eq: 'failed' } }, { screenshot_at: { _lt: opts.retryFailedBefore } }] },
       ],
     };
-    const clauses: Filter[] = [{ project_url: { _nnull: true } }, { project_url: { _neq: '' } }, due];
+    // Directus refuses `_neq: ''`; `_nempty` is its "not null and not empty".
+    const clauses: Filter[] = [{ project_url: { _nempty: true } }, due];
     if (opts.owner) clauses.push({ owner: { _eq: opts.owner } });
     return this.list<ProjectRow>(C.projects, F.projects, { filter: { _and: clauses }, sort: ['date_created'], limit: opts.limit });
   }
