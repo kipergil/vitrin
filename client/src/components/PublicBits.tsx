@@ -41,10 +41,10 @@ export function Avatar({ profile, size = 'lg' }: { profile: Pick<Profile, 'avata
   );
 }
 
-export function SocialLinks({ links }: { links: SocialLink[] }) {
+export function SocialLinks({ links, className }: { links: SocialLink[]; className?: string }) {
   if (!links.length) return null;
   return (
-    <ul className="flex flex-wrap gap-2">
+    <ul className={cn('flex flex-wrap gap-2', className)}>
       {links.map((link) => (
         <li key={link.id}>
           <a

@@ -31,30 +31,35 @@ export default function PublicPortfolio({ username }: { username: string }) {
   const { profile, projects, categories, links } = data;
   return (
     <PublicFrame accent={profile.accent} showBranding={data.showBranding}>
-      <header className="flex flex-col gap-5 pb-10 pt-4 sm:flex-row sm:items-start">
+      <header className="flex flex-col items-center gap-4 pb-8 pt-4 text-center">
         <Avatar profile={profile} />
-        <div className="min-w-0 flex-1 space-y-4">
-          <div>
-            <h1 className="text-4xl font-semibold sm:text-5xl">{profile.displayName}</h1>
-            {profile.headline && <p className="mt-2 text-lg text-muted-foreground">{profile.headline}</p>}
-          </div>
-          {profile.bio && <p className="max-w-prose whitespace-pre-line">{profile.bio}</p>}
-          <SocialLinks links={links} />
+        <div>
+          <h1 className="text-4xl font-semibold sm:text-5xl">{profile.displayName}</h1>
+          {profile.headline && <p className="mt-2 text-lg text-muted-foreground">{profile.headline}</p>}
         </div>
+        {profile.bio && <p className="max-w-prose whitespace-pre-line text-muted-foreground">{profile.bio}</p>}
+        <SocialLinks links={links} className="justify-center" />
       </header>
 
       {projects.length === 0 ? (
         <p className="border-t py-16 text-center text-muted-foreground">{profile.displayName} has not published anything yet.</p>
       ) : (
         <>
-          <div className="sticky top-0 z-sticky -mx-5 mb-8 border-y bg-background/90 px-5 py-3 backdrop-blur">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-              <div className="relative flex-1">
+          <div className="sticky top-0 z-sticky -mx-5 mb-8 border-y bg-background/90 px-5 py-2.5 backdrop-blur">
+            <div className="mx-auto flex max-w-2xl items-center gap-2">
+              <div className="relative min-w-0 flex-1">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-                <Input type="search" aria-label="Search projects" placeholder={`Search ${projects.length} projects`} value={query} onChange={(e) => setQuery(e.target.value)} className="pl-9" />
+                <Input
+                  type="search"
+                  aria-label="Search projects"
+                  placeholder={`Search ${projects.length} projects`}
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  className="h-9 pl-9 text-base sm:text-sm"
+                />
               </div>
-              <div className="sm:w-44">
-                <NativeSelect aria-label="Sort projects" value={sort} onChange={(e) => setSort(e.target.value as ProjectSort)}>
+              <div className="w-32 shrink-0 sm:w-40">
+                <NativeSelect aria-label="Sort projects" value={sort} onChange={(e) => setSort(e.target.value as ProjectSort)} className="h-9 text-sm">
                   {ProjectSort.options.map((o) => (
                     <option key={o.value} value={o.value}>
                       {o.label}
@@ -64,7 +69,7 @@ export default function PublicPortfolio({ username }: { username: string }) {
               </div>
             </div>
             {categories.length > 0 && (
-              <div className="mt-3 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Filter by category">
+              <div className="mt-2 flex gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:justify-center sm:overflow-visible" role="group" aria-label="Filter by category">
                 {[{ id: null as string | null, name: 'All' }, ...categories].map((c) => (
                   <button
                     key={c.id ?? 'all'}
@@ -72,7 +77,7 @@ export default function PublicPortfolio({ username }: { username: string }) {
                     aria-pressed={categoryId === c.id}
                     onClick={() => setCategoryId(c.id)}
                     className={cn(
-                      'pressable whitespace-nowrap rounded-full border px-3 py-1 text-sm',
+                      'pressable whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs',
                       categoryId === c.id ? 'border-primary bg-primary text-primary-foreground' : 'bg-card text-muted-foreground hover:text-foreground',
                     )}
                   >
