@@ -1,5 +1,5 @@
 import type { DirectusApi } from '../lib/api';
-import type { CollectionDef, FieldDef } from './presets';
+import type { CollectionDef, FieldDef, FolderDef } from './presets';
 
 export interface ApplyReport {
   changes: string[];
@@ -57,18 +57,38 @@ function drift(existing: any, desired: FieldDef): { meta: Record<string, unknown
  * path that drops a column, a collection or a row. Unknown fields already on
  * the instance are left alone. A type change is reported, never applied.
  */
-export async function applySchema(api: DirectusApi, collections: CollectionDef[]): Promise<ApplyReport> {
+export async function applySchema(api: DirectusApi, collections: CollectionDef[], folder?: FolderDef): Promise<ApplyReport> {
   const report: ApplyReport = { changes: [], warnings: [] };
-  const existingCollections = new Set((await api.get<any[]>('/collections')).map((c) => c.collection));
+  const current = new Map<string, any>((await api.get<any[]>('/collections')).map((c) => [c.collection, c]));
+  const existingCollections = new Set(current.keys());
+
+  // The panel folder comes first so new collections can be created inside it.
+  if (folder) {
+    const existing = current.get(folder.collection);
+    if (existing?.schema) throw new Error(`${folder.collection} is a real collection, not a folder — refusing to group under it`);
+    if (!existing) {
+      await api.post('/collections', { collection: folder.collection, meta: folder.meta, schema: null });
+      report.changes.push(`create folder ${folder.collection}`);
+    }
+  }
 
   // Pass 1: collections and columns. Pass 2: relations, once every target exists.
   for (const def of collections) {
     let isNew = false;
     if (!existingCollections.has(def.collection)) {
       if (!def.managed) throw new Error(`Collection ${def.collection} is expected to exist already`);
-      await api.post('/collections', { collection: def.collection, meta: def.meta, schema: {}, fields: [PRIMARY_KEY] });
+      const meta = folder && def.managed ? { ...def.meta, group: folder.collection, sort: collections.indexOf(def) + 1 } : def.meta;
+      await api.post('/collections', { collection: def.collection, meta, schema: {}, fields: [PRIMARY_KEY] });
       report.changes.push(`create collection ${def.collection}`);
       isNew = true;
+    } else if (folder && def.managed) {
+      // Moving a collection between folders is panel metadata only: no table is touched.
+      const meta = current.get(def.collection)?.meta ?? {};
+      const sort = collections.indexOf(def) + 1;
+      if (meta.group !== folder.collection || meta.sort !== sort) {
+        await api.patch(`/collections/${def.collection}`, { meta: { group: folder.collection, sort } });
+        report.changes.push(`move collection ${def.collection} into folder ${folder.collection}`);
+      }
     }
     const existingFields = new Map<string, any>(
       isNew ? [] : (await api.get<any[]>(`/fields/${def.collection}`)).map((f) => [f.field, f]),

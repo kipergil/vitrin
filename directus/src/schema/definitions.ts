@@ -19,6 +19,7 @@ import {
   selectField,
   textField,
   type CollectionDef,
+  type FolderDef,
 } from './presets';
 
 /**
@@ -29,6 +30,15 @@ import {
  * directus_users already carries other apps' unique `username` and
  * `clerk_user_id` columns, and Directus panel accounts must stay separate.
  */
+/**
+ * The folder the collections sit under in the Directus panel. A folder is a
+ * collection with no table; it only groups the sidebar.
+ */
+export const FOLDER: FolderDef = {
+  collection: 'vitrin',
+  meta: { icon: 'storefront', note: 'Vitrin — portfolio management', collapse: 'open' },
+};
+
 export const COLLECTIONS: CollectionDef[] = [
   collection('vitrin_users', { icon: 'person', note: 'Vitrin members, synced from Clerk' }, [
     textField('external_user_id', { required: true, unique: true, note: 'Clerk user id' }),

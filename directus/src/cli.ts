@@ -3,7 +3,7 @@ import { applyFlows } from './flows/apply';
 import { FLOWS } from './flows/definitions';
 import { applyPermissions } from './permissions/apply';
 import { applySchema, type ApplyReport } from './schema/apply';
-import { COLLECTIONS } from './schema/definitions';
+import { COLLECTIONS, FOLDER } from './schema/definitions';
 
 const [command, ...flags] = process.argv.slice(2);
 const isDryRun = flags.includes('--dry-run');
@@ -21,7 +21,7 @@ const api = isDryRun ? dryRun(real) : real;
 async function run(): Promise<ApplyReport> {
   switch (command) {
     case 'schema':
-      return applySchema(api, COLLECTIONS);
+      return applySchema(api, COLLECTIONS, FOLDER);
     case 'permissions':
       return applyPermissions(api, { serviceToken: process.env.DIRECTUS_SERVICE_TOKEN });
     case 'flows':

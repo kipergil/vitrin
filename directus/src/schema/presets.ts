@@ -15,6 +15,11 @@ export interface CollectionDef {
   fields: FieldDef[];
 }
 
+export interface FolderDef {
+  collection: string;
+  meta: Record<string, unknown>;
+}
+
 interface Common {
   required?: boolean;
   unique?: boolean;
