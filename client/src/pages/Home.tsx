@@ -36,6 +36,9 @@ const FEATURES = [
   },
 ];
 
+/** Carried with a link out of the directory, so the page it opens can offer the way back to this exact search. */
+const cameFromHere = () => ({ fromDirectory: window.location.pathname + window.location.search });
+
 /** Directory state lives in the address bar, so a search can be shared and the back button works. */
 function useDirectoryParams() {
   const search = useSearch();
@@ -133,9 +136,9 @@ export default function Home() {
 
         <section className="container pb-16">
           <ListNudge />
-          <div className="sticky top-0 z-sticky -mx-4 mb-6 border-b bg-background/90 px-4 backdrop-blur sm:mx-0 sm:px-0">
-            <div className="flex items-center justify-between gap-3">
-              <div role="tablist" aria-label="Browse" className="-mb-px flex">
+          <div className="sticky top-0 z-sticky -mx-4 mb-6 bg-background/90 px-4 backdrop-blur sm:mx-0 sm:px-0">
+            <div className="flex items-center justify-between gap-3 border-b py-1.5">
+              <div role="tablist" aria-label="Browse" className="-my-1.5 flex self-stretch">
                 {(['projects', 'makers'] as const).map((t) => (
                   <button
                     key={t}
@@ -144,7 +147,7 @@ export default function Home() {
                     aria-selected={tab === t}
                     onClick={() => set({ tab: t === 'projects' ? undefined : t, kind: undefined })}
                     className={cn(
-                      'pressable border-b-2 px-3 py-3 text-sm',
+                      'pressable -mb-px border-b-2 px-3 py-3 text-sm',
                       tab === t ? 'border-foreground font-semibold' : 'border-transparent text-muted-foreground hover:text-foreground',
                     )}
                   >
@@ -163,7 +166,7 @@ export default function Home() {
               </div>
             </div>
             {tab === 'projects' && (
-              <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-3 sm:mx-0 sm:flex-wrap sm:px-0">
+              <div className="-mx-4 flex gap-1.5 overflow-x-auto border-b px-4 py-3 sm:mx-0 sm:flex-wrap sm:px-0">
                 {[undefined, ...ProjectKind.values].map((k) => (
                   <button
                     key={k ?? 'all'}
@@ -267,13 +270,13 @@ function ProjectTile({ project }: { project: DirectoryProject }) {
       <div className="space-y-2">
         <h3 className="text-xl font-semibold group-hover:text-primary">
           {/* The whole tile is the link to the project; the maker line below links to their page. */}
-          <Link href={`/u/${project.maker.username}/${project.slug}`} className="after:absolute after:inset-0 after:content-['']">
+          <Link href={`/u/${project.maker.username}/${project.slug}`} state={cameFromHere()} className="after:absolute after:inset-0 after:content-['']">
             {project.title}
           </Link>
         </h3>
         {project.summary && <p className="line-clamp-2 text-sm text-muted-foreground">{project.summary}</p>}
         <div className="flex items-center justify-between gap-3">
-          <Link href={`/u/${project.maker.username}`} className="pressable relative z-raised flex min-w-0 items-center gap-2 text-sm hover:text-primary">
+          <Link href={`/u/${project.maker.username}`} state={cameFromHere()} className="pressable relative z-raised flex min-w-0 items-center gap-2 text-sm hover:text-primary">
             <Avatar profile={project.maker} size="sm" />
             <span className="truncate">{project.maker.displayName}</span>
           </Link>
@@ -288,7 +291,7 @@ function ProjectTile({ project }: { project: DirectoryProject }) {
 
 function MakerTile({ maker }: { maker: DirectoryMaker }) {
   return (
-    <Link href={`/u/${maker.username}`} className="pressable group flex h-full flex-col rounded-lg border bg-card p-4 hover:border-foreground/40">
+    <Link href={`/u/${maker.username}`} state={cameFromHere()} className="pressable group flex h-full flex-col rounded-lg border bg-card p-4 hover:border-foreground/40">
       <div className="flex items-center gap-3">
         <Avatar profile={maker} size="sm" />
         <div className="min-w-0">

@@ -1,34 +1,79 @@
-import { ArrowUpRight, MonitorPlay } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ArrowUpRight, MonitorPlay } from 'lucide-react';
 import { displayImage } from '@shared/logic';
 import type { ReactNode } from 'react';
 import { Link } from 'wouter';
 import { LinkPlatform, ProjectKind } from '@shared/enums';
 import type { Category, Profile, Project, SocialLink } from '@shared/types';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PlatformIcon } from '@/components/PlatformIcon';
 import { ThemeToggle, Wordmark } from '@/components/AppShell';
+import { useSession } from '@/lib/auth';
 import { cn, imageUrl } from '@/lib/utils';
 
-/** Frame for a member's public pages: applies their accent and the optional Vitrin badge. */
-export function PublicFrame({ accent, showBranding, children }: { accent: string; showBranding: boolean; children: ReactNode }) {
+/** Lines for the invitation under a Free member's page. Ours, so no one is misquoted. */
+export const MAKER_QUOTES = [
+  'Somebody out there needs the thing you built last weekend. Give it a window.',
+  'Every page here started with one small project. Yours can start today.',
+  'Ship it, show it, and let people tell you what to build next.',
+  'Small tools solve real problems. Put yours where people can find them.',
+  'Your side projects are already a portfolio. They just need a front door.',
+];
+
+/** The same page always shows the same line. */
+export function quoteFor(seed: string): string {
+  let n = 0;
+  for (const ch of seed) n = (n * 31 + ch.charCodeAt(0)) >>> 0;
+  return MAKER_QUOTES[n % MAKER_QUOTES.length];
+}
+
+/** Arrived here from the home directory: offer the way back to the same search. */
+export function DirectoryBack() {
+  const from = (typeof history !== 'undefined' ? (history.state as { fromDirectory?: unknown } | null)?.fromDirectory : null) as string | undefined;
+  if (typeof from !== 'string' || !from.startsWith('/')) return null;
+  return (
+    <a
+      href={from}
+      onClick={(e) => (e.preventDefault(), history.back())}
+      className="pressable inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-sm text-muted-foreground hover:bg-secondary hover:text-foreground"
+    >
+      <ArrowLeft className="h-4 w-4" aria-hidden />
+      {from.includes('tab=makers') ? 'Back to makers' : 'Back to the directory'}
+    </a>
+  );
+}
+
+/** Frame for a member's public pages: applies their accent; on Free pages, the Vitrin invitation. */
+export function PublicFrame({ accent, showBranding, seed = '', children }: { accent: string; showBranding: boolean; seed?: string; children: ReactNode }) {
   return (
     <div data-accent={accent} className="flex min-h-dvh flex-col">
-      <div className="container flex h-14 items-center justify-end">
+      <div className="container flex h-14 items-center justify-between gap-3">
+        <DirectoryBack />
         <ThemeToggle />
       </div>
       <main className="container flex-1 pb-16">{children}</main>
-      {showBranding && (
-        <footer className="border-t">
-          <div className="container flex items-center justify-between py-5 text-sm text-muted-foreground">
-            <Wordmark className="text-base" />
-            <Link href="/" className="hover:text-foreground">
-              Make your own page
-            </Link>
-          </div>
-        </footer>
-      )}
+      {showBranding && <MakerInvite seed={seed} />}
     </div>
+  );
+}
+
+/** Under a Free member's page: a nudge for visiting makers to build their own. Pro pages carry no Vitrin badge. */
+function MakerInvite({ seed }: { seed: string }) {
+  const { isSignedIn } = useSession();
+  return (
+    <footer className="border-t bg-card">
+      <div className="container flex flex-col items-center gap-5 py-12 text-center">
+        <Wordmark className="text-base" />
+        <blockquote className="max-w-xl font-display text-2xl leading-snug sm:text-3xl">“{quoteFor(seed)}”</blockquote>
+        <p className="max-w-md text-sm text-muted-foreground">Building apps, scripts or dashboards of your own? Make a page like this one. It is free.</p>
+        <Button asChild>
+          <Link href={isSignedIn ? '/dashboard' : '/sign-up'}>
+            {isSignedIn ? 'Go to your page' : 'Build your own page'} <ArrowRight />
+          </Link>
+        </Button>
+      </div>
+    </footer>
   );
 }
 

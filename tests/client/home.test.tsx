@@ -70,6 +70,10 @@ describe('home directory', () => {
     expect(link).toHaveTextContent('3 projects');
     expect(directoryCalls(urls, 'makers')).toHaveLength(1);
     expect(window.location.search).toBe('?tab=makers');
+    // Opening a maker carries the way back, for the profile's "Back to makers".
+    await user.click(link);
+    expect(window.location.pathname).toBe('/u/bob');
+    expect(window.history.state).toEqual({ fromDirectory: '/?tab=makers' });
   });
 
   it('loads more when there is more', async () => {

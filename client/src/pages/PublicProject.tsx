@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { FeedbackForm } from '@/components/FeedbackForm';
+import { ShareButton } from '@/components/ShareButton';
 import { Avatar, MissingPage, PublicFrame, SocialLinks } from '@/components/PublicBits';
 import { usePublicProject } from '@/lib/hooks';
 import { hostOf, imageUrl } from '@/lib/utils';
@@ -95,7 +96,7 @@ export default function PublicProject({ username, slug }: { username: string; sl
 
   const { profile, project, categories } = data;
   return (
-    <PublicFrame accent={profile.accent} showBranding={data.showBranding}>
+    <PublicFrame accent={profile.accent} showBranding={data.showBranding} seed={profile.username}>
       <article className="space-y-10 pt-4">
         <header className="space-y-5">
           <Link href={`/u/${profile.username}`} className="pressable inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
@@ -114,24 +115,32 @@ export default function PublicProject({ username, slug }: { username: string; sl
               </Badge>
             ))}
           </div>
-          {(project.projectUrl || project.repoUrl) && (
-            <div className="flex flex-wrap gap-3">
-              {project.projectUrl && (
-                <Button asChild size="lg">
-                  <a href={project.projectUrl} target="_blank" rel="noopener noreferrer">
-                    Visit {hostOf(project.projectUrl)} <ArrowUpRight />
-                  </a>
-                </Button>
-              )}
-              {project.repoUrl && (
-                <Button asChild size="lg" variant="outline">
-                  <a href={project.repoUrl} target="_blank" rel="noopener noreferrer">
-                    <Code2 /> Source code
-                  </a>
-                </Button>
-              )}
-            </div>
-          )}
+          <div className="flex flex-wrap gap-3">
+            {project.projectUrl && (
+              <Button asChild size="lg">
+                <a href={project.projectUrl} target="_blank" rel="noopener noreferrer">
+                  Visit {hostOf(project.projectUrl)} <ArrowUpRight />
+                </a>
+              </Button>
+            )}
+            {project.repoUrl && (
+              <Button asChild size="lg" variant="outline">
+                <a href={project.repoUrl} target="_blank" rel="noopener noreferrer">
+                  <Code2 /> Source code
+                </a>
+              </Button>
+            )}
+            <ShareButton
+              className="h-12 px-6 text-base"
+              subject={{
+                kind: 'project',
+                title: project.title,
+                description: project.summary,
+                maker: profile.displayName,
+                url: `${window.location.origin}/u/${profile.username}/${project.slug}`,
+              }}
+            />
+          </div>
         </header>
 
         {project.embedUrl ? (
