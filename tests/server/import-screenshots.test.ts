@@ -219,6 +219,23 @@ describe('automatic screenshots', () => {
     expect(covered.text).toContain(`/api/files/${cover}`);
     expect(covered.text).not.toContain(`/api/files/${auto}`);
   });
+
+  it('keeps a project queued when the service is rate-limiting, and stops asking for this run', async () => {
+    const asked: string[] = [];
+    const busy: ScreenshotProvider = async (url) => {
+      asked.push(url);
+      throw new ScreenshotError('busy', true);
+    };
+    const h = createHarness();
+    const user = seedMember(h.fake, 'user_a');
+    for (const x of ['a', 'b', 'c']) {
+      h.fake.table('vitrin_projects').push({ id: x, owner: user.id, title: x, slug: x, status: 'draft', project_url: `https://${x}.example.com/` });
+    }
+    const job = await runScreenshotJob(h.storage, busy, { limit: 5, budgetMs: 10_000 });
+    expect(asked).toHaveLength(1);
+    expect(job.results).toEqual([{ id: 'a', status: 'pending', error: 'busy' }]);
+    expect(projectsOf(h, user.id).map((r) => r.screenshot_status ?? null)).toEqual(['pending', null, null]);
+  });
 });
 
 describe('the scheduled screenshot sweep', () => {

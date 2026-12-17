@@ -43,6 +43,11 @@ export async function captureScreenshot(storage: Storage, provider: ScreenshotPr
     const shot = await provider(row.project_url);
     fileId = await storage.uploadSystemImage(shot.bytes, `vitrin-auto-${row.id}.${shot.kind.extension}`, shot.kind.mime);
   } catch (error) {
+    // Rate-limited: the project stays queued and the next kick or sweep takes it.
+    if (error instanceof ScreenshotError && error.busy) {
+      await storage.updateProject(row.id, { screenshot_status: 'pending' });
+      return { id: row.id, status: 'pending', error: error.message };
+    }
     const message = error instanceof ScreenshotError ? error.message : 'Unexpected error';
     if (!(error instanceof ScreenshotError)) console.error('[screenshots] capture failed', row.id, error);
     await storage.updateProject(row.id, { screenshot_status: 'failed', screenshot_at: at });
@@ -70,7 +75,9 @@ export async function runScreenshotJob(storage: Storage, provider: ScreenshotPro
   const results: ProjectStatusSummary[] = [];
   for (const row of due) {
     if (now() - started > opts.budgetMs) break;
-    results.push(await captureScreenshot(storage, provider, row, now));
+    const result = await captureScreenshot(storage, provider, row, now);
+    results.push(result);
+    if (result.status === 'pending') break; // the service is busy: stop asking for now
   }
   return { ran: true, results };
 }

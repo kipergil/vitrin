@@ -16,7 +16,12 @@ export interface CapturedImage {
 /** Takes a screenshot of a public https page. Throws with a short, member-safe message. */
 export type ScreenshotProvider = (url: string) => Promise<CapturedImage>;
 
-export class ScreenshotError extends Error {}
+export class ScreenshotError extends Error {
+  /** True when the service is rate-limiting us: try again soon, not tomorrow. */
+  constructor(message: string, readonly busy = false) {
+    super(message);
+  }
+}
 
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 
@@ -49,7 +54,7 @@ export function microlinkProvider(
       throw new ScreenshotError('The screenshot service did not answer');
     });
     const body = (await res.json().catch(() => null)) as { status?: string; message?: string; data?: { screenshot?: { url?: string } } } | null;
-    if (res.status === 429) throw new ScreenshotError('The screenshot service is busy; it will be retried');
+    if (res.status === 429) throw new ScreenshotError('The screenshot service is busy; it will be retried', true);
     if (!res.ok || body?.status !== 'success') {
       throw new ScreenshotError(`The page could not be captured${body?.message ? `: ${body.message}` : ''}`.slice(0, 200));
     }
