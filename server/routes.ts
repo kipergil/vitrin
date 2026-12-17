@@ -11,6 +11,7 @@ import { ImageVariant } from '../shared/enums';
 import { limitsFor, MAX_UPLOAD_BYTES } from '../shared/limits';
 import {
   categoryInputSchema,
+  directoryQuerySchema,
   embedCheckSchema,
   importLinksSchema,
   urlPreviewSchema,
@@ -29,6 +30,7 @@ import { checkEmbeddable } from './lib/embed-check';
 import { timingSafeEqual } from 'node:crypto';
 import type { ScreenshotProvider } from './lib/screenshot';
 import { billingEnabled, createCheckoutUrl, createPortalUrl, type BillingConfig } from './services/billing';
+import { directoryMakers, directoryProjects } from './services/directory';
 import { AppError, notFound } from './services/errors';
 import * as feedback from './services/feedback';
 import { importLinks, type MetaFetcher } from './services/import';
@@ -129,6 +131,24 @@ export function apiRouter(deps: RouteDeps): Router {
   );
 
   // ---- public ------------------------------------------------------------------------
+  // The directory is the same for everyone: a short shared cache keeps the home page cheap.
+  const directoryCache = (res: Response) => res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=30, stale-while-revalidate=120');
+  router.get(
+    '/directory/projects',
+    h(async (req, res) => {
+      const page = await directoryProjects(storage, parse(directoryQuerySchema, req.query));
+      directoryCache(res);
+      res.json(page);
+    }),
+  );
+  router.get(
+    '/directory/makers',
+    h(async (req, res) => {
+      const page = await directoryMakers(storage, parse(directoryQuerySchema, req.query));
+      directoryCache(res);
+      res.json(page);
+    }),
+  );
   router.get(
     '/public/u/:username',
     h(async (req, res) => {

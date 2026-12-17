@@ -54,6 +54,7 @@ export const profileUpdateSchema = z
     accent: z.enum(PageAccent.values),
     layout: z.enum(PageLayout.values),
     isPublic: z.boolean(),
+    listed: z.boolean(),
   })
   .partial()
   .strict();
@@ -72,6 +73,7 @@ const projectFields = {
   embedHeight: z.number().int().min(200).max(2000),
   coverImage: fileId.nullable(),
   featured: z.boolean(),
+  listed: z.boolean(),
   feedbackEnabled: z.boolean(),
   sortOrder: z.number().int().min(0).max(100000),
   categoryIds: z.array(id).max(30),
@@ -91,6 +93,7 @@ export const projectCreateSchema = z
     embedHeight: projectFields.embedHeight.optional(),
     coverImage: projectFields.coverImage.optional(),
     featured: projectFields.featured.optional(),
+    listed: projectFields.listed.optional(),
     feedbackEnabled: projectFields.feedbackEnabled.optional(),
     sortOrder: projectFields.sortOrder.optional(),
     categoryIds: projectFields.categoryIds.optional(),
@@ -150,3 +153,16 @@ export const embedCheckSchema = z.object({ url: z.string().max(4000) }).strict()
 export const urlPreviewSchema = z.object({ url: z.string().trim().max(2000) }).strict();
 /** Pasted text holding links; the parser (parseImportLinks) decides what counts. */
 export const importLinksSchema = z.object({ text: z.string().max(20000) }).strict();
+
+export const DIRECTORY_PAGE_SIZE = 24;
+export const DirectorySort = ['newest', 'updated', 'name'] as const;
+export type DirectorySort = (typeof DirectorySort)[number];
+
+/** Query string of the public directory. Anything unknown is dropped, not an error. */
+export const directoryQuerySchema = z.object({
+  q: z.string().trim().max(80).optional().transform((v) => v || undefined),
+  kind: z.enum(ProjectKind.values).optional().catch(undefined),
+  sort: z.enum(DirectorySort).catch('newest').default('newest'),
+  page: z.coerce.number().int().min(1).max(200).catch(1).default(1),
+});
+export type DirectoryQuery = z.infer<typeof directoryQuerySchema>;

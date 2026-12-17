@@ -9,7 +9,7 @@ import Categories from '@/pages/Categories';
 import Dashboard from '@/pages/Dashboard';
 import Preview from '@/pages/Preview';
 import FeedbackInbox from '@/pages/FeedbackInbox';
-import Landing from '@/pages/Landing';
+import Home from '@/pages/Home';
 import ProjectEditor from '@/pages/ProjectEditor';
 import PublicPortfolio from '@/pages/PublicPortfolio';
 import PublicProject from '@/pages/PublicProject';
@@ -45,7 +45,7 @@ function AuthPage({ children }: { children: ReactNode }) {
 export default function App() {
   return (
     <Switch>
-      <Route path="/" component={Landing} />
+      <Route path="/" component={Home} />
       <Route path="/sign-in/*?">
         <AuthPage>
           <SignInCard />

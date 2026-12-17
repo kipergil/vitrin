@@ -2,7 +2,7 @@ import { changedFields } from '@/pages/ProjectEditor';
 
 const saved = {
   title: 'Board', summary: 'Keep', description: null, kind: 'app' as const, status: 'published' as const, projectUrl: null, repoUrl: 'https://github.com/a/b',
-  embedUrl: null, embedEnabled: false, embedHeight: 600, coverImage: null, featured: false, feedbackEnabled: true, sortOrder: 0, categoryIds: ['c1'],
+  embedUrl: null, embedEnabled: false, embedHeight: 600, coverImage: null, featured: false, listed: true, feedbackEnabled: true, sortOrder: 0, categoryIds: ['c1'],
 };
 
 describe('project editor sends only what changed', () => {

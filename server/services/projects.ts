@@ -57,6 +57,7 @@ const PROJECT_COLUMNS = {
   embedHeight: 'embed_height',
   coverImage: 'cover_image',
   featured: 'featured',
+  listed: 'listed',
   feedbackEnabled: 'feedback_enabled',
   sortOrder: 'sort_order',
 } as const;
@@ -259,6 +260,7 @@ const PROFILE_COLUMNS = {
   accent: 'accent',
   layout: 'layout',
   isPublic: 'is_public',
+  listed: 'listed',
 } as const;
 
 export async function updateProfile(storage: Storage, user: UserRow, input: ProfileUpdate): Promise<Profile> {

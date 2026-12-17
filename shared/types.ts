@@ -13,6 +13,8 @@ export interface Profile {
   accent: PageAccent;
   layout: PageLayout;
   isPublic: boolean;
+  /** Opted in to the directory (home page) and to search engines. */
+  listed: boolean;
 }
 
 export interface Category {
@@ -56,6 +58,8 @@ export interface Project {
   autoScreenshot: string | null;
   screenshotStatus: ScreenshotStatus | null;
   featured: boolean;
+  /** Shown in the directory when the profile is listed. */
+  listed: boolean;
   feedbackEnabled: boolean;
   sortOrder: number;
   categoryIds: string[];
@@ -99,7 +103,7 @@ export interface Me {
 }
 
 export interface PublicPortfolio {
-  profile: Omit<Profile, 'isPublic'>;
+  profile: Omit<Profile, 'isPublic' | 'listed'>;
   links: SocialLink[];
   categories: Category[];
   projects: Project[];
@@ -107,10 +111,38 @@ export interface PublicPortfolio {
 }
 
 export interface PublicProject {
-  profile: Omit<Profile, 'isPublic'>;
+  profile: Omit<Profile, 'isPublic' | 'listed'>;
   project: ProjectDetail;
   categories: Category[];
   showBranding: boolean;
+}
+
+/** A maker in the directory, with a glimpse of their work. */
+export interface DirectoryMaker {
+  username: string;
+  displayName: string;
+  headline: string | null;
+  avatar: string | null;
+  projectCount: number;
+  /** Up to three image ids (cover, else screenshot) from their listed projects. */
+  previews: string[];
+}
+
+/** A project in the directory, with who made it. */
+export interface DirectoryProject {
+  id: string;
+  title: string;
+  slug: string;
+  summary: string | null;
+  kind: ProjectKind;
+  image: string | null;
+  dateCreated: string | null;
+  maker: { username: string; displayName: string; avatar: string | null };
+}
+
+export interface DirectoryPage<T> {
+  items: T[];
+  hasMore: boolean;
 }
 
 export interface AppStatus {

@@ -4,6 +4,8 @@ export interface PageMeta {
   description: string;
   url: string;
   image?: string | null;
+  /** Not opted in to the directory: ask search engines to leave the page out. */
+  noindex?: boolean;
 }
 
 export function escapeHtml(value: string): string {
@@ -16,6 +18,7 @@ export function injectMeta(html: string, meta: PageMeta): string {
     `<title>${e(meta.title)}</title>`,
     `<meta name="description" content="${e(meta.description)}" />`,
     `<link rel="canonical" href="${e(meta.url)}" />`,
+    ...(meta.noindex ? ['<meta name="robots" content="noindex" />'] : []),
     `<meta property="og:type" content="website" />`,
     `<meta property="og:title" content="${e(meta.title)}" />`,
     `<meta property="og:description" content="${e(meta.description)}" />`,

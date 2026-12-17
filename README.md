@@ -97,14 +97,21 @@ All collections are prefixed `vitrin_` — the Directus instance is shared with 
 | Collection | Fields |
 | --- | --- |
 | `vitrin_users` | external_user_id (unique, Clerk id), email, name, tier, is_admin, stripe_customer_id |
-| `vitrin_profiles` | owner (unique), username (unique), display_name, headline, bio, avatar, accent, layout, is_public |
-| `vitrin_projects` | owner, title, slug, summary, description, kind, status, project_url, repo_url, embed_url, embed_enabled, embed_height, cover_image, featured, feedback_enabled, sort_order |
+| `vitrin_profiles` | owner (unique), username (unique), display_name, headline, bio, avatar, accent, layout, is_public, listed (opt-in to the directory; default false) |
+| `vitrin_projects` | owner, title, slug, summary, description, kind, status, project_url, repo_url, embed_url, embed_enabled, embed_height, cover_image, auto_screenshot, screenshot_status, screenshot_at, featured, listed (default true), feedback_enabled, sort_order |
 | `vitrin_categories` | owner, name, slug, sort_order — a new member is seeded once with the defaults in `shared/defaults.ts` |
 | `vitrin_project_categories` | project, category |
 | `vitrin_screenshots` | owner, project, file, caption, sort_order |
 | `vitrin_links` | owner, project (null = profile link), platform, url, label, sort_order |
 | `vitrin_feedback` | owner, project, author_name, author_email, rating, message, status |
 | `vitrin_uploads` | owner, file — ownership ledger and per-day upload quota |
+
+### The directory (home page)
+
+`/` is a public directory of makers and projects (`GET /api/directory/projects`, `GET /api/directory/makers`).
+A member is in it only when their profile is public **and** `listed`; of their projects, only published ones
+whose own `listed` is not false. The same switch drives search engines: an unlisted page is served with
+`<meta name="robots" content="noindex">`. Directory responses are cached at the CDN for 30 seconds.
 
 ## Plans
 

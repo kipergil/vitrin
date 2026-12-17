@@ -13,6 +13,7 @@ export const toProfile = (r: ProfileRow): Profile => ({
   accent: r.accent ?? 'ink',
   layout: r.layout ?? 'grid',
   isPublic: Boolean(r.is_public),
+  listed: r.listed === true,
 });
 
 export const toProject = (r: ProjectRow, categoryIds: string[] = []): Project => ({
@@ -32,6 +33,7 @@ export const toProject = (r: ProjectRow, categoryIds: string[] = []): Project =>
   autoScreenshot: r.auto_screenshot ?? null,
   screenshotStatus: r.screenshot_status ?? null,
   featured: Boolean(r.featured),
+  listed: r.listed !== false,
   feedbackEnabled: Boolean(r.feedback_enabled),
   sortOrder: r.sort_order ?? 0,
   categoryIds,

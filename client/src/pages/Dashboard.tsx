@@ -102,8 +102,10 @@ function NewProjectDialog({ disabled }: { disabled: boolean }) {
       }}
     >
       <DialogTrigger asChild>
-        <Button disabled={disabled}>
-          <Plus /> New project
+        <Button disabled={disabled} className="h-9 px-3 sm:h-10 sm:px-4">
+          <Plus />
+          <span className="sm:hidden">New</span>
+          <span className="hidden sm:inline">New project</span>
         </Button>
       </DialogTrigger>
       <DialogContent>
@@ -197,8 +199,10 @@ function ImportLinksDialog({ disabled, room }: { disabled: boolean; room: number
   return (
     <Dialog open={open} onOpenChange={close}>
       <DialogTrigger asChild>
-        <Button variant="outline" disabled={disabled}>
-          <ListPlus /> Import links
+        <Button variant="outline" disabled={disabled} className="h-9 px-3 sm:h-10 sm:px-4">
+          <ListPlus />
+          <span className="sm:hidden">Import</span>
+          <span className="hidden sm:inline">Import links</span>
         </Button>
       </DialogTrigger>
       <DialogContent>
@@ -378,7 +382,7 @@ function ProjectRow({ project, username, order }: { project: Project; username: 
         )}
       </Link>
       <div className="min-w-0 flex-1">
-        <Link href={`/dashboard/projects/${project.id}`} className="block truncate font-display text-lg font-semibold hover:underline">
+        <Link href={`/dashboard/projects/${project.id}`} className="line-clamp-2 break-words font-display text-lg font-semibold leading-snug hover:underline">
           {project.title}
         </Link>
         <div className="mt-1 flex flex-wrap items-center gap-1.5">

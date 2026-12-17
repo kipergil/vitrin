@@ -15,8 +15,8 @@
 
 /** Fields added since the last migration known to be applied everywhere. Empty this list once it has landed. */
 export const OPTIONAL_FIELDS: Record<string, string[]> = {
-  vitrin_projects: ['embed_height', 'auto_screenshot', 'screenshot_status', 'screenshot_at'],
-  vitrin_profiles: ['layout'],
+  vitrin_projects: ['embed_height', 'auto_screenshot', 'screenshot_status', 'screenshot_at', 'listed'],
+  vitrin_profiles: ['layout', 'listed'],
 };
 
 export const PROBE_TTL_MS = 5 * 60 * 1000;

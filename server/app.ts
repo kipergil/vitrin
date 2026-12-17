@@ -149,7 +149,9 @@ export function buildApp(deps: AppDeps): Express {
       '/u/:username',
       share(async ({ username }) => {
         const page = await getPublicPortfolio(storage, username, null);
+        const listed = (await storage.getProfileByUsername(page.profile.username))?.listed === true;
         return {
+          noindex: !listed,
           title: `${page.profile.displayName} — Vitrin`,
           description: page.profile.headline ?? page.profile.bio?.slice(0, 180) ?? `Projects by ${page.profile.displayName}`,
           url: `${config.appUrl}/u/${page.profile.username}`,
@@ -161,7 +163,9 @@ export function buildApp(deps: AppDeps): Express {
       '/u/:username/:slug',
       share(async ({ username, slug }) => {
         const page = await getPublicProject(storage, username, slug, null);
+        const listed = (await storage.getProfileByUsername(page.profile.username))?.listed === true;
         return {
+          noindex: !listed || !page.project.listed,
           title: `${page.project.title} — ${page.profile.displayName}`,
           description: page.project.summary ?? `A project by ${page.profile.displayName}`,
           url: `${config.appUrl}/u/${page.profile.username}/${page.project.slug}`,

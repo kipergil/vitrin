@@ -70,11 +70,11 @@ function AutoScreenshot({ project, usedAsCover, linkChanged }: { project: Projec
 
 type Draft = Pick<
   ProjectDetail,
-  'title' | 'summary' | 'description' | 'kind' | 'status' | 'projectUrl' | 'repoUrl' | 'embedUrl' | 'embedEnabled' | 'embedHeight' | 'coverImage' | 'featured' | 'feedbackEnabled' | 'sortOrder' | 'categoryIds'
+  'title' | 'summary' | 'description' | 'kind' | 'status' | 'projectUrl' | 'repoUrl' | 'embedUrl' | 'embedEnabled' | 'embedHeight' | 'coverImage' | 'featured' | 'listed' | 'feedbackEnabled' | 'sortOrder' | 'categoryIds'
 >;
 
 const EDITABLE: (keyof Draft)[] = [
-  'title', 'summary', 'description', 'kind', 'status', 'projectUrl', 'repoUrl', 'embedUrl', 'embedEnabled', 'embedHeight', 'coverImage', 'featured', 'feedbackEnabled', 'sortOrder', 'categoryIds',
+  'title', 'summary', 'description', 'kind', 'status', 'projectUrl', 'repoUrl', 'embedUrl', 'embedEnabled', 'embedHeight', 'coverImage', 'featured', 'listed', 'feedbackEnabled', 'sortOrder', 'categoryIds',
 ];
 
 const pick = (p: ProjectDetail): Draft => Object.fromEntries(EDITABLE.map((k) => [k, p[k]])) as Draft;
@@ -238,6 +238,17 @@ export default function ProjectEditor({ id }: { id: string }) {
         </div>
         <ToggleRow id="pe-status" label="Published" hint="Drafts are visible only to you.">
           <Switch id="pe-status" checked={draft.status === 'published'} onCheckedChange={(on) => set('status', on ? 'published' : 'draft')} />
+        </ToggleRow>
+        <ToggleRow
+          id="pe-listed"
+          label="Show in the directory"
+          hint={
+            me.data?.profile.listed
+              ? 'While published, it appears on the Vitrin home page for anyone browsing.'
+              : 'Takes effect once you list your page under “Your page”.'
+          }
+        >
+          <Switch id="pe-listed" checked={draft.listed} onCheckedChange={(on) => set('listed', on)} />
         </ToggleRow>
       </div>
 

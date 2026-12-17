@@ -19,7 +19,7 @@ import { errorMessage } from '@/lib/queryClient';
 import { cn } from '@/lib/utils';
 
 type Draft = Omit<Profile, 'id'>;
-const KEYS: (keyof Draft)[] = ['username', 'displayName', 'headline', 'bio', 'avatar', 'accent', 'layout', 'isPublic'];
+const KEYS: (keyof Draft)[] = ['username', 'displayName', 'headline', 'bio', 'avatar', 'accent', 'layout', 'isPublic', 'listed'];
 
 function changed(saved: Draft, draft: Draft): Partial<Draft> {
   const out: Record<string, unknown> = {};
@@ -122,6 +122,17 @@ export default function YourPage() {
         </Field>
         <ToggleRow id="yp-public" label="Page is public" hint="Turn off to hide your page and every project on it.">
           <Switch id="yp-public" checked={draft.isPublic} onCheckedChange={(on) => set('isPublic', on)} />
+        </ToggleRow>
+        <ToggleRow
+          id="yp-listed"
+          label="List in the Vitrin directory"
+          hint={
+            draft.isPublic
+              ? 'Your page and its published projects appear on the Vitrin home page and in search engines. Off: reachable only by its link.'
+              : 'Make the page public first.'
+          }
+        >
+          <Switch id="yp-listed" checked={draft.isPublic && draft.listed} disabled={!draft.isPublic} onCheckedChange={(on) => set('listed', on)} />
         </ToggleRow>
       </div>
 

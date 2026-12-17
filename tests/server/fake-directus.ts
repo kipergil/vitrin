@@ -53,6 +53,8 @@ function matches(row: Row, filter: any): boolean {
           return value !== arg;
         case '_nempty': return (value !== null && value !== '') === Boolean(arg);
         case '_in': return arg.includes(value);
+        // Directus: case-insensitive substring; a null never matches.
+        case '_icontains': return typeof value === 'string' && value.toLowerCase().includes(String(arg).toLowerCase());
         case '_null': return (value === null) === Boolean(arg);
         case '_nnull': return (value !== null) === Boolean(arg);
         case '_gte': return value !== null && value >= arg;
@@ -158,7 +160,9 @@ export class FakeDirectus {
         const f = desc ? key.slice(1) : key;
         found = [...found].sort((a, b) => (a[f] < b[f] ? -1 : a[f] > b[f] ? 1 : 0) * (desc ? -1 : 1));
       }
+      const offset = Number(url.searchParams.get('offset') ?? 0);
       const limit = Number(url.searchParams.get('limit') ?? 100);
+      found = found.slice(offset);
       if (limit >= 0) found = found.slice(0, limit);
       return done(json(200, { data: found.map(project) }));
     }
@@ -207,16 +211,16 @@ export function vitrinSchema(opts: { without?: Record<string, string[]> } = {}):
     unique: ['external_user_id'],
     defaults: { tier: 'free', is_admin: false },
   });
-  def('vitrin_profiles', ['owner', 'username', 'display_name', 'headline', 'bio', 'avatar', 'accent', 'layout', 'is_public', 'date_created'], {
+  def('vitrin_profiles', ['owner', 'username', 'display_name', 'headline', 'bio', 'avatar', 'accent', 'layout', 'is_public', 'listed', 'date_created'], {
     unique: ['owner', 'username'],
-    defaults: { accent: 'ink', is_public: true },
+    defaults: { accent: 'ink', is_public: true, listed: false },
   });
   def(
     'vitrin_projects',
     ['owner', 'title', 'slug', 'summary', 'description', 'kind', 'status', 'project_url', 'repo_url', 'embed_url', 'embed_enabled',
-      'embed_height', 'cover_image', 'auto_screenshot', 'screenshot_status', 'screenshot_at', 'featured', 'feedback_enabled',
+      'embed_height', 'cover_image', 'auto_screenshot', 'screenshot_status', 'screenshot_at', 'featured', 'listed', 'feedback_enabled',
       'sort_order', 'date_created', 'date_updated'],
-    { defaults: { kind: 'app', status: 'draft', embed_enabled: false, featured: false, feedback_enabled: true, sort_order: 0 } },
+    { defaults: { kind: 'app', status: 'draft', embed_enabled: false, featured: false, listed: true, feedback_enabled: true, sort_order: 0 } },
   );
   def('vitrin_categories', ['owner', 'name', 'slug', 'sort_order', 'date_created']);
   def('vitrin_project_categories', ['project', 'category']);

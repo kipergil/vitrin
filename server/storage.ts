@@ -37,6 +37,9 @@ export interface ProfileRow {
   accent: PageAccent | null;
   layout?: PageLayout | null;
   is_public: boolean;
+  /** Opt-in to the directory and search engines. Absent until the migration lands. */
+  listed?: boolean | null;
+  date_created?: string | null;
 }
 export interface ProjectRow {
   id: string;
@@ -57,6 +60,8 @@ export interface ProjectRow {
   screenshot_status?: ScreenshotStatus | null;
   screenshot_at?: string | null;
   featured: boolean;
+  /** Per-project directory switch; null/absent means listed. */
+  listed?: boolean | null;
   feedback_enabled: boolean;
   sort_order: number | null;
   date_created: string | null;
@@ -117,11 +122,11 @@ const C = {
 
 const F = {
   users: ['id', 'external_user_id', 'email', 'name', 'tier', 'is_admin', 'stripe_customer_id'],
-  profiles: ['id', 'owner', 'username', 'display_name', 'headline', 'bio', 'avatar', 'accent', 'layout', 'is_public'],
+  profiles: ['id', 'owner', 'username', 'display_name', 'headline', 'bio', 'avatar', 'accent', 'layout', 'is_public', 'listed', 'date_created'],
   projects: [
     'id', 'owner', 'title', 'slug', 'summary', 'description', 'kind', 'status', 'project_url', 'repo_url',
     'embed_url', 'embed_enabled', 'embed_height', 'cover_image', 'auto_screenshot', 'screenshot_status', 'screenshot_at',
-    'featured', 'feedback_enabled', 'sort_order', 'date_created', 'date_updated',
+    'featured', 'listed', 'feedback_enabled', 'sort_order', 'date_created', 'date_updated',
   ],
   categories: ['id', 'owner', 'name', 'slug', 'sort_order'],
   projectCategories: ['id', 'project', 'category'],
@@ -166,7 +171,7 @@ export class Storage {
 
   // ---- generic, guarded primitives -------------------------------------------------
 
-  private list<T>(collection: string, fields: readonly string[], query: { filter?: Filter; sort?: string[]; limit?: number } = {}): Promise<T[]> {
+  private list<T>(collection: string, fields: readonly string[], query: { filter?: Filter; sort?: string[]; limit?: number; offset?: number } = {}): Promise<T[]> {
     return this.guard.read(collection, fields, (f) =>
       this.client.request(readItems(collection, { limit: -1, ...query, fields: f })) as Promise<T[]>,
     );
@@ -235,6 +240,30 @@ export class Storage {
   }
   updateProfile(id: string, data: Record<string, unknown>) {
     return this.patch<ProfileRow>(C.profiles, F.profiles, id, data);
+  }
+
+  // ---- directory -------------------------------------------------------------------
+
+  /** Public, opted-in profiles; `q` matches username, name or headline. */
+  listListedProfiles(opts: { q?: string; sort?: string[]; limit: number; offset?: number }) {
+    const clauses: Filter[] = [{ is_public: { _eq: true } }, { listed: { _eq: true } }];
+    if (opts.q) clauses.push({ _or: ['username', 'display_name', 'headline'].map((f) => ({ [f]: { _icontains: opts.q } })) });
+    return this.list<ProfileRow>(C.profiles, F.profiles, { filter: { _and: clauses }, sort: opts.sort ?? ['-date_created'], limit: opts.limit, offset: opts.offset });
+  }
+  /**
+   * Published projects of the given members that are not switched off for the
+   * directory (null counts as listed). `q` matches title or summary.
+   */
+  listDirectoryProjects(opts: { owners: string[]; q?: string; kind?: string; sort: string[]; limit: number; offset?: number }) {
+    if (!opts.owners.length) return Promise.resolve([] as ProjectRow[]);
+    const clauses: Filter[] = [
+      { owner: { _in: opts.owners } },
+      { status: { _eq: 'published' } },
+      { _or: [{ listed: { _eq: true } }, { listed: { _null: true } }] },
+    ];
+    if (opts.kind) clauses.push({ kind: { _eq: opts.kind } });
+    if (opts.q) clauses.push({ _or: [{ title: { _icontains: opts.q } }, { summary: { _icontains: opts.q } }] });
+    return this.list<ProjectRow>(C.projects, F.projects, { filter: { _and: clauses }, sort: opts.sort, limit: opts.limit, offset: opts.offset });
   }
 
   // ---- projects --------------------------------------------------------------------

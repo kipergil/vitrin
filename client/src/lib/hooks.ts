@@ -1,6 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
-  Category, EmbedCheck, ImportResult, UrlPreview, Feedback, Me, Profile, Project, ProjectDetail, PublicPortfolio, PublicProject, Screenshot, SocialLink,
+  Category, DirectoryMaker, DirectoryPage, DirectoryProject, EmbedCheck, ImportResult, UrlPreview, Feedback, Me, Profile, Project, ProjectDetail, PublicPortfolio, PublicProject, Screenshot, SocialLink,
 } from '@shared/types';
 import type { FeedbackStatus } from '@shared/enums';
 import { api } from './queryClient';
@@ -52,6 +52,30 @@ export const usePublicProject = (username: string, slug: string) =>
     queryFn: () => api<PublicProject>(`/public/u/${encodeURIComponent(username)}/${encodeURIComponent(slug)}`),
     retry: false,
   });
+
+export type DirectoryTab = 'projects' | 'makers';
+export interface DirectoryParams {
+  q?: string;
+  kind?: string;
+  sort: string;
+}
+
+/** The public directory, a page at a time ("Load more"). Earlier results stay on screen while a new search loads. */
+export function useDirectory<T extends DirectoryTab>(tab: T, params: DirectoryParams) {
+  type Item = T extends 'projects' ? DirectoryProject : DirectoryMaker;
+  return useInfiniteQuery({
+    queryKey: ['directory', tab, params],
+    queryFn: ({ pageParam }) => {
+      const qs = new URLSearchParams({ sort: params.sort, page: String(pageParam) });
+      if (params.q) qs.set('q', params.q);
+      if (params.kind && tab === 'projects') qs.set('kind', params.kind);
+      return api<DirectoryPage<Item>>(`/directory/${tab}?${qs}`);
+    },
+    initialPageParam: 1,
+    getNextPageParam: (last, all) => (last.hasMore ? all.length + 1 : undefined),
+    placeholderData: keepPreviousData,
+  });
+}
 
 function useInvalidating<TVars, TData>(fn: (vars: TVars) => Promise<TData>, invalidate: readonly (readonly unknown[])[]) {
   const qc = useQueryClient();

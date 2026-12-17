@@ -8,7 +8,7 @@ import PublicProject from '@/pages/PublicProject';
 const project = (over: Partial<Portfolio['projects'][number]>): Portfolio['projects'][number] => ({
   id: crypto.randomUUID(), title: 'Untitled', slug: 'untitled', summary: null, description: null, kind: 'app', status: 'published',
   projectUrl: null, repoUrl: null, embedUrl: null, embedEnabled: false, embedHeight: 600, coverImage: null, autoScreenshot: null, screenshotStatus: null, featured: false,
-  feedbackEnabled: true, sortOrder: 0, categoryIds: [], dateCreated: '2026-01-01T00:00:00Z', dateUpdated: null, ...over,
+  listed: true, feedbackEnabled: true, sortOrder: 0, categoryIds: [], dateCreated: '2026-01-01T00:00:00Z', dateUpdated: null, ...over,
 });
 
 const portfolio: Portfolio = {

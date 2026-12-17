@@ -10,8 +10,8 @@ import { projectDetail } from './projects';
  * found" to everyone but their owner.
  */
 
-function publicProfile(row: ProfileRow, limits: TierLimits): Omit<Profile, 'isPublic'> {
-  const { isPublic: _isPublic, ...profile } = toProfile(row);
+function publicProfile(row: ProfileRow, limits: TierLimits): Omit<Profile, 'isPublic' | 'listed'> {
+  const { isPublic: _isPublic, listed: _listed, ...profile } = toProfile(row);
   return { ...profile, accent: limits.customAccent ? profile.accent : 'ink' };
 }
 
