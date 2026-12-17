@@ -13,7 +13,7 @@ I will supply the secrets as environment variables: DIRECTUS_URL, DIRECTUS_ADMIN
 - EMBED: the member pastes an https URL OR a whole <iframe …> snippet (Power BI's embed dialog gives the latter); store only the extracted https URL. Render it in a sandboxed iframe (allow-scripts allow-same-origin allow-forms allow-popups; never allow-top-navigation), referrerpolicy no-referrer, with an "open in a new tab" link. Offer a "check it can be embedded" button that reads the target's X-Frame-Options / CSP frame-ancestors server-side.
 - PUBLIC PAGES: /u/:username (header, social links, search box, category chips, sort: featured | newest | oldest | title) and /u/:username/:slug (title, links, live embed or cover, description, screenshot gallery with lightbox, feedback form). A private page and a draft project answer "not found" to everyone but their owner.
 - TIERS:
-    Free — 6 projects, 3 categories, 3 screenshots per project, 1 live embed, 5 links per profile/project, 50 feedback per month, 20 uploads per day, default accent, "Vitrin" badge on the page.
+    Free — 6 projects, 10 categories (every new member is seeded once with 7 defaults: Web App, Mobile App, API, Dashboard, UI/UX, AI Agent, AI Skill — ordinary categories they can rename or delete, never recreated), 3 screenshots per project, 1 live embed, 5 links per profile/project, 50 feedback per month, 20 uploads per day, default accent, "Vitrin" badge on the page.
     Pro ($6/month) — 100 projects, 30 categories, 12 screenshots per project, embeds on every project, 12 links, 2,000 feedback per month, 200 uploads per day, accent themes, no badge.
   A downgrade deletes nothing: limits that affect what visitors see (embeds, accent, badge) are re-applied on READ.
 

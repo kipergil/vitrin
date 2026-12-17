@@ -2,6 +2,8 @@ import request from 'supertest';
 import Stripe from 'stripe';
 import { Webhook } from 'svix';
 import { applyStripeEvent, tierForSubscriptionStatus } from '../../server/services/billing';
+import { DEFAULT_CATEGORY_NAMES } from '../../shared/defaults';
+import { LIMITS } from '../../shared/limits';
 import { createHarness, seedMember } from './harness';
 
 const CLERK_SECRET = 'whsec_' + Buffer.from('vitrin-test-signing-secret-0001').toString('base64');
@@ -25,6 +27,26 @@ describe('identity sync', () => {
     expect(res.status).toBe(200);
     expect(h.fake.table('vitrin_users')).toMatchObject([{ external_user_id: 'user_new', email: 'ada@example.com', name: 'Ada Lovelace', tier: 'free' }]);
     expect(h.fake.table('vitrin_profiles')).toMatchObject([{ username: 'ada-lovelace', display_name: 'Ada Lovelace' }]);
+  });
+
+  it('a new member starts with the default categories, once, whichever sync path runs', async () => {
+    const h = createHarness({ config: { clerkWebhookSecret: CLERK_SECRET } });
+    const e = clerkEvent('user.created', clerkUser);
+    await request(h.app).post('/api/webhooks/clerk').set(e.headers).send(e.payload);
+    const first = await request(h.app).get('/api/categories').set('x-test-user', 'user_new');
+    expect(first.body.map((c: { name: string }) => c.name)).toEqual([...DEFAULT_CATEGORY_NAMES]);
+    expect(first.body.map((c: { slug: string }) => c.slug)).toEqual(['web-app', 'mobile-app', 'api', 'dashboard', 'ui-ux', 'ai-agent', 'ai-skill']);
+
+    // A deleted default stays deleted: later sign-ins and webhook updates do not reseed.
+    await request(h.app).delete(`/api/categories/${first.body[0].id}`).set('x-test-user', 'user_new');
+    const again = clerkEvent('user.updated', clerkUser);
+    await request(h.app).post('/api/webhooks/clerk').set(again.headers).send(again.payload);
+    const after = await request(h.app).get('/api/categories').set('x-test-user', 'user_new');
+    expect(after.body).toHaveLength(DEFAULT_CATEGORY_NAMES.length - 1);
+  });
+
+  it('the free plan leaves room for own categories beside the defaults', () => {
+    expect(LIMITS.free.maxCategories).toBeGreaterThan(DEFAULT_CATEGORY_NAMES.length);
   });
 
   it('rejects a forged or tampered webhook and writes nothing', async () => {

@@ -26,7 +26,7 @@ export const PRICING: PricingPlan[] = [
     tagline: 'A public page for the handful of things you are proudest of.',
     features: [
       { text: '6 projects', limit: 'maxProjects', value: 6 },
-      { text: '3 categories', limit: 'maxCategories', value: 3 },
+      { text: '10 categories, 7 ready-made', limit: 'maxCategories', value: 10 },
       { text: '3 screenshots per project', limit: 'maxScreenshotsPerProject', value: 3 },
       { text: '1 live embed', limit: 'maxEmbeds', value: 1 },
       { text: '50 feedback messages a month', limit: 'feedbackPerMonth', value: 50 },

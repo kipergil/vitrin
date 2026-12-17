@@ -53,6 +53,12 @@ npm run directus:flows:apply    # 3. (no flows are defined yet — a no-op)
 npm run dev                     # 4. http://localhost:5000
 ```
 
+Backfills are separate, explicitly run and idempotent — never part of apply:
+
+```bash
+npm run directus:backfill:default-categories   # gives the starter categories to members who have none
+```
+
 Then, once per environment:
 
 - **Clerk** → Webhooks → add `https://<APP_URL>/api/webhooks/clerk`, events `user.created`, `user.updated`, `user.deleted`. Enable Google under SSO connections.
@@ -93,7 +99,7 @@ All collections are prefixed `vitrin_` — the Directus instance is shared with 
 | `vitrin_users` | external_user_id (unique, Clerk id), email, name, tier, is_admin, stripe_customer_id |
 | `vitrin_profiles` | owner (unique), username (unique), display_name, headline, bio, avatar, accent, layout, is_public |
 | `vitrin_projects` | owner, title, slug, summary, description, kind, status, project_url, repo_url, embed_url, embed_enabled, embed_height, cover_image, featured, feedback_enabled, sort_order |
-| `vitrin_categories` | owner, name, slug, sort_order |
+| `vitrin_categories` | owner, name, slug, sort_order — a new member is seeded once with the defaults in `shared/defaults.ts` |
 | `vitrin_project_categories` | project, category |
 | `vitrin_screenshots` | owner, project, file, caption, sort_order |
 | `vitrin_links` | owner, project (null = profile link), platform, url, label, sort_order |
@@ -105,7 +111,7 @@ All collections are prefixed `vitrin_` — the Directus instance is shared with 
 | | Free | Pro ($6/mo) |
 | --- | --- | --- |
 | Projects | 6 | 100 |
-| Categories | 3 | 30 |
+| Categories (7 seeded for every new member) | 10 | 30 |
 | Screenshots per project | 3 | 12 |
 | Live embeds | 1 | every project |
 | Feedback per month | 50 | 2,000 |

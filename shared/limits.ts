@@ -19,7 +19,7 @@ export interface TierLimits {
 export const LIMITS: Record<Tier, TierLimits> = {
   free: {
     maxProjects: 6,
-    maxCategories: 3,
+    maxCategories: 10,
     maxScreenshotsPerProject: 3,
     maxEmbeds: 1,
     maxLinksPerOwner: 5,

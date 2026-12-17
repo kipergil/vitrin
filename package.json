@@ -16,6 +16,7 @@
     "directus:schema:apply": "npm --prefix directus run schema:apply --",
     "directus:permissions:apply": "npm --prefix directus run permissions:apply --",
     "directus:flows:apply": "npm --prefix directus run flows:apply --",
+    "directus:backfill:default-categories": "npm --prefix directus run backfill:default-categories --",
     "postinstall": "npm --prefix directus install --no-audit --no-fund",
     "smoke": "tsx --env-file-if-exists=.env scripts/smoke.ts"
   },

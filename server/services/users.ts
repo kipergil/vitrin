@@ -1,3 +1,4 @@
+import { DEFAULT_CATEGORIES } from '../../shared/defaults';
 import { isReservedUsername, slugify } from '../../shared/logic';
 import { isUniqueViolation, type ProfileRow, type Storage, type UserRow } from '../storage';
 
@@ -51,12 +52,14 @@ export async function ensureProfile(storage: Storage, user: UserRow): Promise<Pr
     const username = attempt === 0 ? seed : `${seed}-${Math.random().toString(36).slice(2, 6)}`;
     if (await storage.getProfileByUsername(username)) continue;
     try {
-      return await storage.createProfile({
+      const profile = await storage.createProfile({
         owner: user.id,
         username,
         display_name: user.name?.trim() || username,
         is_public: true,
       });
+      await seedDefaultCategories(storage, user);
+      return profile;
     } catch (error) {
       if (!isUniqueViolation(error)) throw error;
       const raced = await storage.getProfileByOwner(user.id);
@@ -65,4 +68,21 @@ export async function ensureProfile(storage: Storage, user: UserRow): Promise<Pr
     }
   }
   throw new Error('Could not allocate a username');
+}
+
+/**
+ * Gives a brand-new member the starter categories. Called only by whichever
+ * sync path actually created the profile, so it runs once per member and a
+ * category the member later deletes is not recreated. A failure here must not
+ * fail sign-in: the member simply starts with fewer categories.
+ */
+async function seedDefaultCategories(storage: Storage, user: UserRow): Promise<void> {
+  try {
+    if ((await storage.countCategories(user.id)) > 0) return;
+    for (const category of DEFAULT_CATEGORIES) {
+      await storage.createCategory({ owner: user.id, ...category });
+    }
+  } catch (error) {
+    console.error('[users] could not seed default categories', error);
+  }
 }

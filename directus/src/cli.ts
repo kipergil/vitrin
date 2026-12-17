@@ -1,4 +1,5 @@
 import { createApi, describeError, dryRun } from './lib/api';
+import { backfillDefaultCategories } from './backfills/default-categories';
 import { applyFlows } from './flows/apply';
 import { FLOWS } from './flows/definitions';
 import { applyPermissions } from './permissions/apply';
@@ -26,8 +27,10 @@ async function run(): Promise<ApplyReport> {
       return applyPermissions(api, { serviceToken: process.env.DIRECTUS_SERVICE_TOKEN });
     case 'flows':
       return applyFlows(api, FLOWS);
+    case 'backfill:default-categories':
+      return backfillDefaultCategories(api);
     default:
-      throw new Error('Usage: cli.ts <schema|permissions|flows> [--dry-run]');
+      throw new Error('Usage: cli.ts <schema|permissions|flows|backfill:default-categories> [--dry-run]');
   }
 }
 

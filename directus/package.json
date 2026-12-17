@@ -7,7 +7,8 @@
   "scripts": {
     "schema:apply": "tsx --env-file-if-exists=../.env src/cli.ts schema",
     "permissions:apply": "tsx --env-file-if-exists=../.env src/cli.ts permissions",
-    "flows:apply": "tsx --env-file-if-exists=../.env src/cli.ts flows"
+    "flows:apply": "tsx --env-file-if-exists=../.env src/cli.ts flows",
+    "backfill:default-categories": "tsx --env-file-if-exists=../.env src/cli.ts backfill:default-categories"
   },
   "dependencies": {
     "@directus/sdk": "^18.0.0",
