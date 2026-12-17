@@ -1,6 +1,7 @@
 import type { EmbedCheck } from '../../shared/types';
 import { parseEmbedInput } from '../../shared/logic';
-import { assertPublicUrl, UnsafeUrlError, type Resolver } from './security';
+import { fetchPublic } from './fetch-public';
+import { UnsafeUrlError, type Resolver } from './security';
 
 /** Reads the framing headers a response carries and says whether a third-party page may iframe it. */
 export function framingVerdict(headers: Headers): { embeddable: boolean; reason: string | null } {
@@ -29,26 +30,11 @@ export async function checkEmbeddable(
 ): Promise<EmbedCheck> {
   const parsed = parseEmbedInput(input);
   if (!parsed) return { url: input, embeddable: false, reason: 'Paste an https:// URL or an <iframe> embed snippet.' };
-  const doFetch = deps.fetch ?? fetch;
-  let current = parsed;
   try {
-    for (let hop = 0; hop < 4; hop++) {
-      const url = await assertPublicUrl(current, deps.resolve);
-      const res = await doFetch(url, {
-        method: 'GET',
-        redirect: 'manual',
-        signal: AbortSignal.timeout(6000),
-        headers: { 'user-agent': 'VitrinEmbedCheck/1.0', accept: 'text/html,*/*' },
-      });
-      await res.body?.cancel().catch(() => undefined);
-      const location = res.headers.get('location');
-      if (res.status >= 300 && res.status < 400 && location) {
-        current = new URL(location, url).toString();
-        continue;
-      }
-      return { url: parsed, ...framingVerdict(res.headers) };
-    }
-    return { url: parsed, embeddable: false, reason: 'Too many redirects.' };
+    const result = await fetchPublic(parsed, deps, { userAgent: 'VitrinEmbedCheck/1.0' });
+    if ('tooManyRedirects' in result) return { url: parsed, embeddable: false, reason: 'Too many redirects.' };
+    await result.response.body?.cancel().catch(() => undefined);
+    return { url: parsed, ...framingVerdict(result.response.headers) };
   } catch (error) {
     if (error instanceof UnsafeUrlError) return { url: parsed, embeddable: false, reason: error.message };
     return { url: parsed, embeddable: true, reason: 'Could not reach the site to check — it may still work.' };

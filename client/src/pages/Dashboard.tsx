@@ -1,4 +1,4 @@
-import { ExternalLink, Plus } from 'lucide-react';
+import { ExternalLink, Plus, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Link, useLocation } from 'wouter';
@@ -15,11 +15,15 @@ import { PageHeader, UsageMeter } from '@/components/AppShell';
 import { DisclosureSection } from '@/components/DisclosureSection';
 import { Field, NativeSelect } from '@/components/Field';
 import { LockedHint } from '@/components/LockedHint';
-import { useCreateProject, useMe, useProjects, useUpdateProject } from '@/lib/hooks';
+import { useCreateProject, useMe, useProjects, useUpdateProject, useUrlPreview } from '@/lib/hooks';
 import { errorMessage } from '@/lib/queryClient';
 import { imageUrl } from '@/lib/utils';
 
-/** Creation asks for a title and what it is. Everything else waits in the editor or behind "More details". */
+/**
+ * Creation asks for the link first: one GET of that page suggests a title and
+ * description, which the member can keep or overwrite. Then a title and what
+ * it is. Everything else waits in the editor or behind "More details".
+ */
 function NewProjectDialog({ disabled }: { disabled: boolean }) {
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState('');
@@ -27,16 +31,60 @@ function NewProjectDialog({ disabled }: { disabled: boolean }) {
   const [projectUrl, setProjectUrl] = useState('');
   const [summary, setSummary] = useState('');
   const [repoUrl, setRepoUrl] = useState('');
+  const [description, setDescription] = useState('');
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [, navigate] = useLocation();
   const create = useCreateProject();
+  const preview = useUrlPreview();
+
+  function reset() {
+    setTitle('');
+    setKind('app');
+    setProjectUrl('');
+    setSummary('');
+    setRepoUrl('');
+    setDescription('');
+    setDetailsOpen(false);
+    preview.reset();
+  }
+
+  function fetchDetails() {
+    const url = projectUrl.trim();
+    if (!url) return;
+    preview.mutate(url, {
+      onSuccess: (found) => {
+        if (found.error) {
+          toast.message(found.error, { description: 'Fill the details in yourself.' });
+          return;
+        }
+        // Fill what the member has not typed yet; never overwrite their own words.
+        if (found.title && !title.trim()) setTitle(found.title);
+        if (found.description) {
+          if (!summary.trim()) setSummary(found.description.length > 240 ? `${found.description.slice(0, 239).trimEnd()}…` : found.description);
+          if (!description.trim() && found.description.length > 240) setDescription(found.description);
+          setDetailsOpen(true);
+        }
+        toast.success('Filled in from the page — check and edit before creating.');
+      },
+      onError: (error) => toast.error(errorMessage(error)),
+    });
+  }
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
     create.mutate(
-      { title, kind, ...(projectUrl && { projectUrl }), ...(summary && { summary }), ...(repoUrl && { repoUrl }) },
+      {
+        title,
+        kind,
+        ...(projectUrl.trim() && { projectUrl: projectUrl.trim() }),
+        ...(summary.trim() && { summary }),
+        ...(description.trim() && { description }),
+        ...(repoUrl.trim() && { repoUrl }),
+      },
       {
         onSuccess: (project) => {
           setOpen(false);
+          reset();
           navigate(`/dashboard/projects/${project.id}`);
         },
         onError: (error) => toast.error(errorMessage(error)),
@@ -45,7 +93,13 @@ function NewProjectDialog({ disabled }: { disabled: boolean }) {
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) reset();
+      }}
+    >
       <DialogTrigger asChild>
         <Button disabled={disabled}>
           <Plus /> New project
@@ -54,11 +108,32 @@ function NewProjectDialog({ disabled }: { disabled: boolean }) {
       <DialogContent>
         <DialogHeader>
           <DialogTitle>New project</DialogTitle>
-          <DialogDescription>It starts as a draft. Add images, an embed and categories next.</DialogDescription>
+          <DialogDescription>Start with its link and we will fill in the title and description from the page. It starts as a draft.</DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="space-y-4">
+          <Field label="Link" htmlFor="np-url" hint="Where people can use it. Optional — or skip it and type the details.">
+            <div className="flex gap-2">
+              <Input
+                id="np-url"
+                type="url"
+                inputMode="url"
+                placeholder="https://"
+                autoFocus
+                value={projectUrl}
+                onChange={(e) => setProjectUrl(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter' || !projectUrl.trim()) return;
+                  e.preventDefault(); // Enter here fetches; it does not create the project
+                  fetchDetails();
+                }}
+              />
+              <Button type="button" variant="outline" onClick={fetchDetails} disabled={!projectUrl.trim() || preview.isPending} className="shrink-0">
+                <Sparkles /> {preview.isPending ? 'Fetching…' : 'Fetch details'}
+              </Button>
+            </div>
+          </Field>
           <Field label="Title" htmlFor="np-title">
-            <Input id="np-title" required maxLength={120} autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Sales dashboard" />
+            <Input id="np-title" required maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Sales dashboard" />
           </Field>
           <Field label="What is it?" htmlFor="np-kind">
             <NativeSelect id="np-kind" value={kind} onChange={(e) => setKind(e.target.value as ProjectKind)}>
@@ -69,10 +144,7 @@ function NewProjectDialog({ disabled }: { disabled: boolean }) {
               ))}
             </NativeSelect>
           </Field>
-          <Field label="Link" htmlFor="np-url" hint="Where people can use it. Optional.">
-            <Input id="np-url" type="url" inputMode="url" placeholder="https://" value={projectUrl} onChange={(e) => setProjectUrl(e.target.value)} />
-          </Field>
-          <DisclosureSection title="More details" hint="One-line summary, repository">
+          <DisclosureSection key={detailsOpen ? 'open' : 'closed'} defaultOpen={detailsOpen} title="More details" hint="One-line summary, repository">
             <Field label="Summary" htmlFor="np-summary">
               <Textarea id="np-summary" maxLength={240} value={summary} onChange={(e) => setSummary(e.target.value)} className="min-h-[72px]" />
             </Field>

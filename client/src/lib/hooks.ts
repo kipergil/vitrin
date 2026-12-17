@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
-  Category, EmbedCheck, Feedback, Me, Profile, Project, ProjectDetail, PublicPortfolio, PublicProject, Screenshot, SocialLink,
+  Category, EmbedCheck, UrlPreview, Feedback, Me, Profile, Project, ProjectDetail, PublicPortfolio, PublicProject, Screenshot, SocialLink,
 } from '@shared/types';
 import type { FeedbackStatus } from '@shared/enums';
 import { api } from './queryClient';
@@ -91,6 +91,8 @@ export const useDeleteFeedback = () =>
 
 export const useSendFeedback = (projectId: string) =>
   useMutation({ mutationFn: (body: Record<string, unknown>) => api<{ ok: true }>(`/public/projects/${projectId}/feedback`, { method: 'POST', body }) });
+export const useUrlPreview = () =>
+  useMutation({ mutationFn: (url: string) => api<UrlPreview>('/url-preview', { method: 'POST', body: { url } }) });
 export const useEmbedCheck = () =>
   useMutation({ mutationFn: (url: string) => api<EmbedCheck>('/embed-check', { method: 'POST', body: { url } }) });
 export const useBillingRedirect = (kind: 'checkout' | 'portal') =>

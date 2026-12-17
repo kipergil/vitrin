@@ -122,6 +122,15 @@ export interface EmbedCheck {
   reason: string | null;
 }
 
+/** Suggested title and description read from a project's own page. */
+export interface UrlPreview {
+  url: string;
+  title: string | null;
+  description: string | null;
+  /** Why nothing was found, in words a member can act on. */
+  error: string | null;
+}
+
 export interface ApiError {
   error: string;
   code?: string;

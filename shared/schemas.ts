@@ -143,3 +143,4 @@ export type FeedbackCreate = z.infer<typeof feedbackCreateSchema>;
 export const feedbackUpdateSchema = z.object({ status: z.enum(FeedbackStatus.values) }).strict();
 
 export const embedCheckSchema = z.object({ url: z.string().max(4000) }).strict();
+export const urlPreviewSchema = z.object({ url: z.string().trim().max(2000) }).strict();

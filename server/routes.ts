@@ -12,6 +12,7 @@ import { limitsFor, MAX_UPLOAD_BYTES } from '../shared/limits';
 import {
   categoryInputSchema,
   embedCheckSchema,
+  urlPreviewSchema,
   feedbackCreateSchema,
   feedbackUpdateSchema,
   linkInputSchema,
@@ -23,6 +24,7 @@ import {
 import type { AppStatus, Me } from '../shared/types';
 import type { createAuthHelpers } from './lib/auth';
 import { checkEmbeddable } from './lib/embed-check';
+import { fetchPageMeta } from './lib/page-meta';
 import { billingEnabled, createCheckoutUrl, createPortalUrl, type BillingConfig } from './services/billing';
 import { AppError, notFound } from './services/errors';
 import * as feedback from './services/feedback';
@@ -281,6 +283,16 @@ export function apiRouter(deps: RouteDeps): Router {
     h(async (req, res) => {
       await member(req);
       res.json(await checkEmbeddable(parse(embedCheckSchema, req.body).url));
+    }),
+  );
+
+  // Suggests a title and description from the project's own page. Same guard and limiter as the embed check.
+  router.post(
+    '/url-preview',
+    fetchLimit,
+    h(async (req, res) => {
+      await member(req);
+      res.json(await fetchPageMeta(parse(urlPreviewSchema, req.body).url));
     }),
   );
 
