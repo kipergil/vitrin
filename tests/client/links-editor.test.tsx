@@ -32,7 +32,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe('adding a social link inside a page form', () => {
   it('the Add button posts the link alone and never submits the page', async () => {
     const { pageSubmit, posted } = renderInsidePageForm();
-    await userEvent.type(screen.getByLabelText('Link URL'), 'https://github.com/ada');
+    await userEvent.type(screen.getByLabelText('Link or handle'), 'https://github.com/ada');
     await userEvent.click(screen.getByRole('button', { name: /add/i }));
     await vi.waitFor(() => expect(posted).toEqual([{ platform: 'github', url: 'https://github.com/ada', projectId: null }]));
     expect(pageSubmit).not.toHaveBeenCalled();
@@ -40,7 +40,7 @@ describe('adding a social link inside a page form', () => {
 
   it('Enter in the URL field adds the link instead of saving the page', async () => {
     const { pageSubmit, posted } = renderInsidePageForm();
-    await userEvent.type(screen.getByLabelText('Link URL'), 'https://x.com/ada{Enter}');
+    await userEvent.type(screen.getByLabelText('Link or handle'), 'https://x.com/ada{Enter}');
     await vi.waitFor(() => expect(posted).toHaveLength(1));
     expect(pageSubmit).not.toHaveBeenCalled();
   });
@@ -48,5 +48,22 @@ describe('adding a social link inside a page form', () => {
   it('renders no nested <form>, which browsers would silently drop', () => {
     renderInsidePageForm();
     expect(document.querySelectorAll('form form')).toHaveLength(0);
+  });
+
+  it('accepts a handle, shows the address it will open, and sends it', async () => {
+    const { posted } = renderInsidePageForm();
+    await userEvent.type(screen.getByLabelText('Link or handle'), '@ada');
+    expect(screen.getByText('Links to https://github.com/ada')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /add/i }));
+    await vi.waitFor(() => expect(posted).toEqual([{ platform: 'github', url: '@ada', projectId: null }]));
+  });
+
+  it('says what is wrong, and will not add, when the text is not a link or handle for that platform', async () => {
+    const { posted } = renderInsidePageForm();
+    await userEvent.selectOptions(screen.getByLabelText('Platform'), 'website');
+    await userEvent.type(screen.getByLabelText('Link or handle'), '@ada');
+    expect(screen.getByText('Enter a web address, like example.com')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /add/i })).toBeDisabled();
+    expect(posted).toHaveLength(0);
   });
 });

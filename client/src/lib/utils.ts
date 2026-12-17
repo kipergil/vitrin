@@ -14,6 +14,17 @@ export function imageUrl(fileId: string, variant: 'thumb' | 'cover' | 'full' = '
   return `/api/files/${fileId}?v=${variant}`;
 }
 
+/** "https://www.github.com/ada/" → "github.com/ada"; "mailto:a@b.co" → "a@b.co". */
+export function shortLink(url: string): string {
+  try {
+    const u = new URL(url);
+    if (u.protocol === 'mailto:') return u.pathname;
+    return `${u.host.replace(/^www\./, '')}${u.pathname.replace(/\/+$/, '')}`;
+  } catch {
+    return url;
+  }
+}
+
 export function hostOf(url: string): string {
   try {
     return new URL(url).host.replace(/^www\./, '');

@@ -16,9 +16,9 @@ const portfolio: Portfolio = {
   links: [{ id: 'l1', platform: 'github', url: 'https://github.com/ada', label: null, projectId: null, sortOrder: 0 }],
   categories: [{ id: 'c-dash', name: 'Dashboards', slug: 'dashboards', sortOrder: 0 }, { id: 'c-tools', name: 'Tools', slug: 'tools', sortOrder: 1 }],
   projects: [
-    project({ title: 'Zebra Counter', slug: 'zebra', summary: 'Counts zebras', categoryIds: ['c-tools'], dateCreated: '2026-03-01T00:00:00Z' }),
-    project({ title: 'Sales Board', slug: 'sales', summary: 'Power BI report', kind: 'dashboard', categoryIds: ['c-dash'], featured: true, dateCreated: '2026-01-01T00:00:00Z' }),
-    project({ title: 'Mailer', slug: 'mailer', summary: 'Sends mail', kind: 'script', dateCreated: '2026-02-01T00:00:00Z' }),
+    project({ title: 'Zebra Counter', slug: 'zebra', summary: 'Counts zebras', categoryIds: ['c-tools'], sortOrder: 1, dateCreated: '2026-03-01T00:00:00Z' }),
+    project({ title: 'Sales Board', slug: 'sales', summary: 'Power BI report', kind: 'dashboard', categoryIds: ['c-dash'], featured: true, sortOrder: 2, dateCreated: '2026-01-01T00:00:00Z' }),
+    project({ title: 'Mailer', slug: 'mailer', summary: 'Sends mail', kind: 'script', sortOrder: 0, dateCreated: '2026-02-01T00:00:00Z' }),
   ],
   showBranding: true,
 };
@@ -69,7 +69,11 @@ describe('public portfolio', () => {
     const user = userEvent.setup();
     mount(<PublicPortfolio username="ada" />);
     await screen.findByRole('heading', { level: 1 });
-    expect(titles()).toEqual(['Sales Board', 'Zebra Counter', 'Mailer']); // featured first, then newest
+    expect(titles()).toEqual(['Mailer', 'Zebra Counter', 'Sales Board']); // the member's own order by default
+    await user.selectOptions(screen.getByLabelText('Sort projects'), 'featured');
+    expect(titles()).toEqual(['Sales Board', 'Mailer', 'Zebra Counter'])
+    await user.selectOptions(screen.getByLabelText('Sort projects'), 'newest');
+    expect(titles()).toEqual(['Zebra Counter', 'Mailer', 'Sales Board']);
 
     await user.selectOptions(screen.getByLabelText('Sort projects'), 'title');
     expect(titles()).toEqual(['Mailer', 'Sales Board', 'Zebra Counter']);

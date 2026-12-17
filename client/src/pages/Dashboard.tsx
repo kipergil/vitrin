@@ -1,5 +1,5 @@
-import { ExternalLink, ListPlus, Plus, Sparkles } from 'lucide-react';
-import { displayImage, IMPORT_MAX_LINKS, parseImportLinks } from '@shared/logic';
+import { ChevronDown, ChevronUp, ExternalLink, GripVertical, ListPlus, Plus, Sparkles } from 'lucide-react';
+import { displayImage, IMPORT_MAX_LINKS, moveItem, parseImportLinks } from '@shared/logic';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { Link, useLocation } from 'wouter';
@@ -16,7 +16,7 @@ import { PageHeader, UsageMeter } from '@/components/AppShell';
 import { DisclosureSection } from '@/components/DisclosureSection';
 import { Field, NativeSelect } from '@/components/Field';
 import { LockedHint } from '@/components/LockedHint';
-import { useCreateProject, useImportLinks, useMe, useProjects, useUpdateProject, useUrlPreview } from '@/lib/hooks';
+import { useCreateProject, useImportLinks, useMe, useProjects, useReorderProjects, useUpdateProject, useUrlPreview } from '@/lib/hooks';
 import { errorMessage } from '@/lib/queryClient';
 import { imageUrl } from '@/lib/utils';
 
@@ -284,11 +284,90 @@ function ImportLinksDialog({ disabled, room }: { disabled: boolean; room: number
   );
 }
 
-function ProjectRow({ project, username }: { project: Project; username: string }) {
+interface Reorder {
+  index: number;
+  total: number;
+  move: (from: number, to: number) => void;
+  dragging: number | null;
+  setDragging: (index: number | null) => void;
+}
+
+/**
+ * The member's order, which is also the default order on their public page.
+ * Drag a row by its handle, or use the up/down buttons (keyboard and touch,
+ * where native drag-and-drop does not work).
+ */
+function ProjectList({ projects, username }: { projects: Project[]; username: string }) {
+  const reorder = useReorderProjects();
+  const [dragging, setDragging] = useState<number | null>(null);
+  const [announcement, setAnnouncement] = useState('');
+  const move = (from: number, to: number) => {
+    const next = moveItem(projects, from, to);
+    if (next === projects || from === to || to < 0 || to >= projects.length) return;
+    setAnnouncement(`${projects[from].title} moved to position ${to + 1} of ${projects.length}`);
+    reorder.mutate(
+      next.map((p) => p.id),
+      { onError: (error) => toast.error(errorMessage(error)) },
+    );
+  };
+  return (
+    <>
+      <p className="mb-2 text-sm text-muted-foreground">Drag to reorder. Your page shows projects in this order by default.</p>
+      <ul className="divide-y border-y">
+        {projects.map((p, index) => (
+          <ProjectRow key={p.id} project={p} username={username} order={{ index, total: projects.length, move, dragging, setDragging }} />
+        ))}
+      </ul>
+      <p className="sr-only" aria-live="polite">
+        {announcement}
+      </p>
+    </>
+  );
+}
+
+function ProjectRow({ project, username, order }: { project: Project; username: string; order: Reorder }) {
   const update = useUpdateProject(project.id);
   const published = project.status === 'published';
+  const { index, total, move, dragging, setDragging } = order;
+  const [over, setOver] = useState(false);
   return (
-    <li className="flex items-center gap-4 py-4">
+    <li
+      className={`flex items-center gap-3 py-4 transition-colors sm:gap-4 ${dragging === index ? 'opacity-50' : ''} ${over && dragging !== null && dragging !== index ? 'bg-primary/5' : ''}`}
+      draggable
+      onDragStart={(e) => {
+        setDragging(index);
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', String(index));
+      }}
+      onDragEnd={() => {
+        setDragging(null);
+        setOver(false);
+      }}
+      onDragOver={(e) => {
+        if (dragging === null) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        if (!over) setOver(true);
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setOver(false);
+        if (dragging !== null) move(dragging, index);
+        setDragging(null);
+      }}
+    >
+      <div className="flex shrink-0 items-center gap-0.5">
+        <GripVertical aria-hidden className="hidden h-5 w-5 cursor-grab text-muted-foreground/60 sm:block" />
+        <div className="flex flex-col">
+          <Button type="button" variant="ghost" size="icon" className="h-6 w-6" aria-label={`Move ${project.title} up`} disabled={index === 0} onClick={() => move(index, index - 1)}>
+            <ChevronUp />
+          </Button>
+          <Button type="button" variant="ghost" size="icon" className="h-6 w-6" aria-label={`Move ${project.title} down`} disabled={index === total - 1} onClick={() => move(index, index + 1)}>
+            <ChevronDown />
+          </Button>
+        </div>
+      </div>
       <Link href={`/dashboard/projects/${project.id}`} className="pressable block aspect-[16/10] w-24 shrink-0 overflow-hidden rounded-md border bg-muted sm:w-32" aria-label={`Edit ${project.title}`}>
         {displayImage(project) ? (
           <img src={imageUrl(displayImage(project)!, 'thumb')} alt="" className="h-full w-full object-cover" />
@@ -382,11 +461,7 @@ export default function Dashboard() {
           <p className="mx-auto mt-2 max-w-sm text-muted-foreground">Add the first thing you have built — an app, a script, a dashboard. It takes a title to start.</p>
         </div>
       ) : (
-        <ul className="divide-y border-y">
-          {projects.data!.map((p) => (
-            <ProjectRow key={p.id} project={p} username={me.data!.profile.username} />
-          ))}
-        </ul>
+        <ProjectList projects={projects.data!} username={me.data!.profile.username} />
       )}
     </>
   );

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { FeedbackStatus, LinkPlatform, PageAccent, PageLayout, ProjectKind, ProjectStatus } from './enums';
 import { isReservedUsername, parseEmbedInput } from './logic';
+import { resolveSocialLink, socialLinkError } from './social';
 
 const trimmed = (max: number) => z.string().trim().max(max);
 
@@ -17,19 +18,6 @@ const httpUrl = z
       return false;
     }
   }, 'Enter a full URL starting with https://');
-
-const linkUrl = z
-  .string()
-  .trim()
-  .max(2000)
-  .refine((v) => {
-    try {
-      const u = new URL(v);
-      return ['https:', 'http:', 'mailto:'].includes(u.protocol);
-    } catch {
-      return false;
-    }
-  }, 'Enter a full URL starting with https:// (or mailto:)');
 
 const nullableUrl = z.union([httpUrl, z.literal('').transform(() => null), z.null()]);
 
@@ -116,15 +104,31 @@ export type ProjectUpdate = z.infer<typeof projectUpdateSchema>;
 export const categoryInputSchema = z.object({ name: trimmed(40).min(1, 'Name the category') }).strict();
 export type CategoryInput = z.infer<typeof categoryInputSchema>;
 
+/**
+ * A social link: `url` may be a full URL or just a handle ("@ada"); it leaves
+ * the schema as the resolved address (see resolveSocialLink), so storage and
+ * every page only ever see a full https: or mailto: link.
+ */
 export const linkInputSchema = z
   .object({
     platform: z.enum(LinkPlatform.values),
-    url: linkUrl,
+    url: z.string().trim().min(1, 'Enter a link or a handle').max(2000),
     label: trimmed(60).nullable().optional(),
     projectId: id.nullable().optional(),
   })
-  .strict();
+  .strict()
+  .transform((input, ctx) => {
+    const url = resolveSocialLink(input.platform, input.url);
+    if (!url) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['url'], message: socialLinkError(input.platform) });
+      return z.NEVER;
+    }
+    return { ...input, url };
+  });
 export type LinkInput = z.infer<typeof linkInputSchema>;
+
+/** The member's projects, every one of them, in the order they should appear. */
+export const projectOrderSchema = z.object({ ids: z.array(id).min(1).max(500) }).strict();
 
 export const screenshotUpdateSchema = z.object({ caption: trimmed(140).nullable() }).strict();
 

@@ -65,6 +65,26 @@ export const useCreateProject = () =>
   useInvalidating((body: Record<string, unknown>) => api<ProjectDetail>('/projects', { method: 'POST', body }), [keys.projects, keys.me]);
 export const useUpdateProject = (id: string) =>
   useInvalidating((body: Record<string, unknown>) => api<ProjectDetail>(`/projects/${id}`, { method: 'PATCH', body }), [keys.projects, keys.me]);
+/** Saves the member's project order. The list moves at once; a refused save puts it back. */
+export function useReorderProjects() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (ids: string[]) => api<Project[]>('/projects/order', { method: 'PUT', body: { ids } }),
+    onMutate: async (ids) => {
+      await qc.cancelQueries({ queryKey: keys.projects, exact: true });
+      const before = qc.getQueryData<Project[]>(keys.projects);
+      if (before) {
+        const byId = new Map(before.map((p) => [p.id, p]));
+        qc.setQueryData(keys.projects, ids.map((id, i) => ({ ...byId.get(id)!, sortOrder: i })));
+      }
+      return { before };
+    },
+    onError: (_error, _ids, context) => {
+      if (context?.before) qc.setQueryData(keys.projects, context.before);
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.projects, exact: true }),
+  });
+}
 export const useImportLinks = () =>
   useInvalidating((text: string) => api<ImportResult>('/projects/import', { method: 'POST', body: { text } }), [keys.projects, keys.me]);
 export const useRetakeScreenshot = (id: string) =>

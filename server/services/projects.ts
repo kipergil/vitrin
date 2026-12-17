@@ -126,6 +126,24 @@ export async function updateProject(storage: Storage, user: UserRow, id: string,
   return projectDetail(storage, row);
 }
 
+/**
+ * Sets the member's own project order. The list must name every one of their
+ * projects exactly once: a partial or foreign list is refused, so a stale tab
+ * cannot silently drop a project out of the order. Only rows whose position
+ * changed are written.
+ */
+export async function reorderProjects(storage: Storage, user: UserRow, ids: string[]): Promise<Project[]> {
+  const rows = await storage.listProjects(user.id);
+  const mine = new Set(rows.map((r) => r.id));
+  if (new Set(ids).size !== ids.length || ids.length !== rows.length || ids.some((id) => !mine.has(id))) {
+    throw conflict('Your project list has changed. Reload and try again.');
+  }
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const changed = ids.map((id, index) => ({ id, index })).filter(({ id, index }) => byId.get(id)!.sort_order !== index);
+  for (const { id, index } of changed) await storage.updateProject(id, { sort_order: index });
+  return listProjects(storage, user);
+}
+
 export async function deleteProject(storage: Storage, user: UserRow, id: string): Promise<void> {
   const existing = await loadOwnedProject(storage, user, id);
   const shots = await storage.listScreenshots(id);

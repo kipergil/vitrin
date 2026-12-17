@@ -95,6 +95,9 @@ export function sortProjects<T extends SortableProject>(projects: T[], sort: Pro
       return copy.sort(byDate);
     case 'title':
       return copy.sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }));
+    case 'custom':
+      // The member's order; projects never placed (equal sort_order) newest first, as on the dashboard.
+      return copy.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || byDate(b, a));
     case 'featured':
     default:
       return copy.sort(
@@ -201,4 +204,13 @@ export function parseImportLinks(text: string): ParsedLinks {
 export function clipText(text: string, max: number): string {
   const t = text.trim();
   return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t;
+}
+
+/** Moves the item at `from` to `to`, returning a new array. Out-of-range moves return a copy unchanged. */
+export function moveItem<T>(items: readonly T[], from: number, to: number): T[] {
+  const copy = [...items];
+  if (from < 0 || from >= copy.length || to < 0 || to >= copy.length || from === to) return copy;
+  const [item] = copy.splice(from, 1);
+  copy.splice(to, 0, item);
+  return copy;
 }

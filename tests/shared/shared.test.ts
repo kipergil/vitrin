@@ -1,6 +1,7 @@
 import { ProjectKind, Tier } from '../../shared/enums';
 import { LIMITS } from '../../shared/limits';
-import { displayImage, filterProjects, IMPORT_MAX_LINKS, parseEmbedInput, parseImportLinks, slugify, sortProjects, uniqueSlug } from '../../shared/logic';
+import { displayImage, filterProjects, IMPORT_MAX_LINKS, moveItem, parseEmbedInput, parseImportLinks, slugify, sortProjects, uniqueSlug } from '../../shared/logic';
+import { resolveSocialLink } from '../../shared/social';
 import { PRICING } from '../../shared/pricing';
 import { COLLECTIONS } from '../../directus/src/schema/definitions';
 import { SERVICE_PERMISSIONS, SERVICE_POLICY } from '../../directus/src/permissions/definitions';
@@ -149,5 +150,60 @@ describe('displayImage', () => {
     expect(displayImage({ coverImage: 'cover', autoScreenshot: 'shot' })).toBe('cover');
     expect(displayImage({ coverImage: null, autoScreenshot: 'shot' })).toBe('shot');
     expect(displayImage({ coverImage: null, autoScreenshot: null })).toBeNull();
+  });
+});
+
+describe('resolveSocialLink', () => {
+  it.each([
+    ['github', '@ada', 'https://github.com/ada'],
+    ['github', 'ada', 'https://github.com/ada'],
+    ['github', 'github.com/ada', 'https://github.com/ada'],
+    ['github', 'ada/engine', 'https://github.com/ada/engine'],
+    ['x', '@ada_l', 'https://x.com/ada_l'],
+    ['linkedin', 'ada-lovelace', 'https://www.linkedin.com/in/ada-lovelace'],
+    ['linkedin', 'company/acme', 'https://www.linkedin.com/company/acme'],
+    ['youtube', '@adachannel', 'https://www.youtube.com/@adachannel'],
+    ['instagram', 'ada.lovelace', 'https://www.instagram.com/ada.lovelace'],
+    ['mastodon', '@ada@hachyderm.io', 'https://hachyderm.io/@ada'],
+    ['bluesky', 'ada', 'https://bsky.app/profile/ada.bsky.social'],
+    ['bluesky', '@ada.example.com', 'https://bsky.app/profile/ada.example.com'],
+    ['discord', 'aBc123', 'https://discord.gg/aBc123'],
+    ['email', 'ada@example.com', 'mailto:ada@example.com'],
+    ['website', 'example.com', 'https://example.com/'],
+    ['x', 'https://x.com/ada', 'https://x.com/ada'],
+  ] as const)('%s "%s" → %s', (platform, input, expected) => {
+    expect(resolveSocialLink(platform, input)).toBe(expected);
+  });
+
+  it.each([
+    ['github', 'javascript:alert(1)'],
+    ['other', 'data:text/html,<script>alert(1)</script>'],
+    ['website', '@ada'],
+    ['x', 'not a handle'],
+    ['x', '@this_handle_is_too_long'],
+    ['mastodon', '@ada'],
+    ['email', 'ada'],
+    ['github', ''],
+  ] as const)('%s "%s" is refused', (platform, input) => {
+    expect(resolveSocialLink(platform, input)).toBeNull();
+  });
+});
+
+describe('the member’s own order', () => {
+  it("is sortOrder first, and newest first among projects never placed", () => {
+    const items = [
+      { title: 'b', sortOrder: 1, featured: true, dateCreated: '2026-01-01' },
+      { title: 'a', sortOrder: 0, featured: false, dateCreated: '2026-01-02' },
+      { title: 'new', sortOrder: 0, featured: false, dateCreated: '2026-03-01' },
+    ];
+    expect(sortProjects(items, 'custom').map((p) => p.title)).toEqual(['new', 'a', 'b']);
+  });
+
+  it('moveItem moves one item and leaves the input alone', () => {
+    const list = ['a', 'b', 'c', 'd'];
+    expect(moveItem(list, 3, 0)).toEqual(['d', 'a', 'b', 'c']);
+    expect(moveItem(list, 0, 2)).toEqual(['b', 'c', 'a', 'd']);
+    expect(moveItem(list, 0, 9)).toEqual(list);
+    expect(list).toEqual(['a', 'b', 'c', 'd']);
   });
 });

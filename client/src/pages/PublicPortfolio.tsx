@@ -12,7 +12,7 @@ export default function PublicPortfolio({ username }: { username: string }) {
   const { data, isLoading, isError } = usePortfolio(username);
   const [query, setQuery] = useState('');
   const [categoryId, setCategoryId] = useState<string | null>(null);
-  const [sort, setSort] = useState<ProjectSort>('featured');
+  const [sort, setSort] = useState<ProjectSort>('custom');
 
   const visible = useMemo(
     () => (data ? sortProjects(filterProjects(data.projects, { query, categoryId }), sort) : []),

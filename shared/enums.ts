@@ -73,7 +73,9 @@ export type PageAccent = (typeof PageAccent.values)[number];
 export const PageLayout = defineEnum(['grid', 'list'], { grid: 'Grid', list: 'List' });
 export type PageLayout = (typeof PageLayout.values)[number];
 
-export const ProjectSort = defineEnum(['featured', 'newest', 'oldest', 'title'], {
+/** 'custom' is the member's own order (sort_order), set by dragging on the dashboard. It is the default. */
+export const ProjectSort = defineEnum(['custom', 'featured', 'newest', 'oldest', 'title'], {
+  custom: 'Default order',
   featured: 'Featured first',
   newest: 'Newest',
   oldest: 'Oldest',

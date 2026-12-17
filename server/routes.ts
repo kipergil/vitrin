@@ -19,6 +19,7 @@ import {
   linkInputSchema,
   profileUpdateSchema,
   projectCreateSchema,
+  projectOrderSchema,
   projectUpdateSchema,
   screenshotUpdateSchema,
 } from '../shared/schemas';
@@ -217,6 +218,11 @@ export function apiRouter(deps: RouteDeps): Router {
       if (created.screenshotStatus === 'pending') kickScreenshots(user);
       res.status(201).json(created);
     }),
+  );
+  router.put(
+    '/projects/order',
+    writeLimit,
+    h(async (req, res) => res.json(await projects.reorderProjects(storage, await member(req), parse(projectOrderSchema, req.body).ids))),
   );
   router.post(
     '/projects/import',
