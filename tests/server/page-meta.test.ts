@@ -1,5 +1,6 @@
 import request from 'supertest';
 import { decodeEntities, fetchPageMeta, parsePageMeta } from '../../server/lib/page-meta';
+import { escapeHtml, injectMeta } from '../../server/lib/html';
 import { createHarness, seedMember } from './harness';
 
 const publicDns = async () => [{ address: '93.184.216.34' }];
@@ -87,5 +88,20 @@ describe('fetching a project page', () => {
     const h = createHarness();
     seedMember(h.fake, 'user_a');
     expect((await request(h.app).post('/api/url-preview').send({ url: 'https://example.com' })).status).toBe(401);
+  });
+});
+
+describe('share-page tags', () => {
+  const shell = '<html><head><meta charset="utf-8" /><title>Vitrin</title></head><body><div id="root"></div></body></html>';
+
+  it.each(["Cost $' and $&", 'Before $` after', 'Price $$5 and $1'])('keeps a title containing %s exactly as typed', (title) => {
+    const out = injectMeta(shell, { title, description: `About ${title}`, url: 'https://vitrin.test/u/a' });
+    const escaped = escapeHtml(title);
+    expect(out).toContain(`<title>${escaped}</title>`);
+    expect(out).toContain(`<meta property="og:title" content="${escaped}" />`);
+    expect(out).toContain(`<meta name="description" content="About ${escaped}" />`);
+    expect(out.match(/<\/head>/g)).toHaveLength(1);
+    expect(out.match(/<title>/g)).toHaveLength(1);
+    expect(out.endsWith('<body><div id="root"></div></body></html>')).toBe(true);
   });
 });

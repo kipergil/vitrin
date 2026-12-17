@@ -24,5 +24,7 @@ export function injectMeta(html: string, meta: PageMeta): string {
       ? [`<meta property="og:image" content="${e(meta.image)}" />`, `<meta name="twitter:card" content="summary_large_image" />`]
       : [`<meta name="twitter:card" content="summary" />`]),
   ].join('\n    ');
-  return html.replace(/<title>[\s\S]*?<\/title>/i, '').replace('</head>', `    ${tags}\n  </head>`);
+  // A replacer function, not a string: user text can contain $&, $' or $`,
+  // which a replacement string would expand into the matched </head>.
+  return html.replace(/<title>[\s\S]*?<\/title>/i, '').replace('</head>', () => `    ${tags}\n  </head>`);
 }

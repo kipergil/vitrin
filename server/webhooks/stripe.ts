@@ -19,7 +19,7 @@ export function stripeWebhook(storage: Storage, stripe: Stripe | null, signingSe
       return;
     }
     try {
-      const outcome = await applyStripeEvent(storage, event);
+      const outcome = await applyStripeEvent(storage, event, stripe);
       res.json({ received: true, outcome });
     } catch (error) {
       console.error('[stripe webhook]', error);

@@ -4,6 +4,7 @@ import { Webhook } from 'svix';
 import { applyStripeEvent, tierForSubscriptionStatus } from '../../server/services/billing';
 import { DEFAULT_CATEGORY_NAMES } from '../../shared/defaults';
 import { LIMITS } from '../../shared/limits';
+import { fakeStripe } from './fake-stripe';
 import { createHarness, seedMember } from './harness';
 
 const CLERK_SECRET = 'whsec_' + Buffer.from('vitrin-test-signing-secret-0001').toString('base64');
@@ -94,13 +95,16 @@ describe('tier is written only by the Stripe webhook', () => {
   };
 
   it('checkout → pro, cancellation → free', async () => {
-    const h = createHarness({ stripe, config: { stripeWebhookSecret: STRIPE_SECRET, stripePricePro: 'price_pro' } });
+    const fake = fakeStripe();
+    fake.setSubscriptions('cus_1', 'active');
+    const h = createHarness({ stripe: fake.stripe, config: { stripeWebhookSecret: STRIPE_SECRET, stripePricePro: 'price_pro' } });
     const user = seedMember(h.fake, 'user_payer');
     const up = await send(h, { id: 'evt_1', type: 'checkout.session.completed', data: { object: { mode: 'subscription', client_reference_id: user.id, customer: 'cus_1', payment_status: 'paid' } } });
     expect(up.status).toBe(200);
     expect(h.fake.table('vitrin_users')[0]).toMatchObject({ tier: 'pro', stripe_customer_id: 'cus_1' });
     expect((await request(h.app).get('/api/me').set('x-test-user', 'user_payer')).body.limits.maxProjects).toBe(100);
 
+    fake.setSubscriptions('cus_1', 'canceled');
     await send(h, { id: 'evt_2', type: 'customer.subscription.deleted', data: { object: { customer: 'cus_1', status: 'canceled' } } });
     expect(h.fake.table('vitrin_users')[0].tier).toBe('free');
   });
@@ -130,7 +134,9 @@ describe('tier is written only by the Stripe webhook', () => {
     const h = createHarness();
     const user = seedMember(h.fake, 'user_payer', 'pro');
     h.fake.table('vitrin_users')[0].stripe_customer_id = 'cus_9';
-    await applyStripeEvent(h.storage, { type: 'customer.subscription.updated', data: { object: { customer: 'cus_9', status: 'unpaid' } } } as any);
+    const fake = fakeStripe();
+    fake.setSubscriptions('cus_9', 'unpaid');
+    await applyStripeEvent(h.storage, { type: 'customer.subscription.updated', data: { object: { customer: 'cus_9', status: 'unpaid' } } } as any, fake.stripe);
     expect(h.fake.table('vitrin_users').find((u) => u.id === user.id)!.tier).toBe('free');
   });
 

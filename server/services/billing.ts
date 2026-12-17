@@ -43,18 +43,34 @@ export async function createPortalUrl(c: BillingConfig, user: UserRow): Promise<
   return session.url;
 }
 
+// past_due keeps access while Stripe retries the card; everything else is free.
+const PRO_STATUSES = new Set<string>(['active', 'trialing', 'past_due']);
+
 export function tierForSubscriptionStatus(status: string): Tier {
-  // past_due keeps access while Stripe retries the card; everything else is free.
-  return status === 'active' || status === 'trialing' || status === 'past_due' ? 'pro' : 'free';
+  return PRO_STATUSES.has(status) ? 'pro' : 'free';
 }
 
 const customerId = (c: string | { id: string } | null | undefined) => (typeof c === 'string' ? c : c?.id ?? null);
 
 /**
+ * The tier a customer is entitled to RIGHT NOW, read from Stripe rather than
+ * from the event payload. Stripe does not deliver events in order and retries
+ * failed ones for days, so a payload can describe a state that is already
+ * over (a late "updated: active" after "deleted"). Asking Stripe for the
+ * customer's subscriptions makes every event converge on the current truth,
+ * and also handles a member who has an old cancelled subscription next to a
+ * new active one.
+ */
+export async function currentTierForCustomer(stripe: Stripe, customer: string): Promise<Tier> {
+  const subs = await stripe.subscriptions.list({ customer, status: 'all', limit: 20 });
+  return subs.data.some((s) => tierForSubscriptionStatus(s.status) === 'pro') ? 'pro' : 'free';
+}
+
+/**
  * The ONLY writer of a member's tier. Returns a short description of what it
  * did, for the webhook log.
  */
-export async function applyStripeEvent(storage: Storage, event: Stripe.Event): Promise<string> {
+export async function applyStripeEvent(storage: Storage, event: Stripe.Event, stripe: Stripe): Promise<string> {
   switch (event.type) {
     case 'checkout.session.completed': {
       const session = event.data.object;
@@ -64,17 +80,19 @@ export async function applyStripeEvent(storage: Storage, event: Stripe.Event): P
       const user = await storage.getUserById(userId);
       if (!user) return 'ignored: unknown member';
       const paid = session.payment_status === 'paid' || session.payment_status === 'no_payment_required';
-      await storage.updateUserBilling(user.id, { stripe_customer_id: customer, ...(paid ? { tier: 'pro' as const } : {}) });
-      return paid ? 'member upgraded to pro' : 'customer linked, awaiting payment';
+      // Even a paid checkout is re-checked: a retry of it can land after the
+      // subscription it created was already cancelled.
+      const tier = paid ? await currentTierForCustomer(stripe, customer) : null;
+      await storage.updateUserBilling(user.id, { stripe_customer_id: customer, ...(tier && tier !== user.tier ? { tier } : {}) });
+      return tier ? `customer linked, member tier is ${tier}` : 'customer linked, awaiting payment';
     }
     case 'customer.subscription.created':
     case 'customer.subscription.updated':
     case 'customer.subscription.deleted': {
-      const sub = event.data.object;
-      const customer = customerId(sub.customer);
+      const customer = customerId(event.data.object.customer);
       const user = customer ? await storage.getUserByStripeCustomer(customer) : null;
-      if (!user) return 'ignored: no member for that customer';
-      const tier = event.type === 'customer.subscription.deleted' ? 'free' : tierForSubscriptionStatus(sub.status);
+      if (!user || !customer) return 'ignored: no member for that customer';
+      const tier = await currentTierForCustomer(stripe, customer);
       if (tier !== user.tier) await storage.updateUserBilling(user.id, { tier });
       return `member tier is ${tier}`;
     }

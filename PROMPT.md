@@ -79,6 +79,8 @@ Expose this in a health route (GET /api/app-status): "healthy", "degraded" with 
 - shared/pricing.ts holds the marketing copy. Keep the two files separate and write a test that cross-checks them.
 - Enforce in a service, never in a component. The UI reads the same limits to decide what to show as locked.
 - A Stripe webhook is the only writer of a user's tier. The identity upsert never writes it.
+- Stripe delivers events out of order and retries failures for days, so never set the tier from an event's payload. On every subscription or checkout event, list the customer's subscriptions from Stripe and derive the tier from what is current. Test a stale "updated: active" arriving after "deleted".
+- When inserting user text with String.replace, pass a replacer function, never a string: `$&`, `$'` and `` $` `` in the text are replacement patterns.
 
 === SECURITY (apply all) ===
 - helmet with an explicit CSP. script-src/connect-src include the Clerk frontend host (derived from the publishable key) and Cloudflare Turnstile; frame-src is "https:" because members embed their own sites. Verify the header on a route that actually goes through the server, because CDN-served static HTML carries no CSP.

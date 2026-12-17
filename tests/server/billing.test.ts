@@ -1,5 +1,6 @@
 import request from 'supertest';
 import Stripe from 'stripe';
+import { fakeStripe } from './fake-stripe';
 import { createHarness, seedMember } from './harness';
 
 const SECRET = 'whsec_billing_test_secret';
@@ -8,8 +9,10 @@ const stripeForWebhooks = new Stripe('sk_test_not_a_real_key');
 
 type Harness = ReturnType<typeof createHarness>;
 
+/** A harness whose Stripe client signs for real and answers subscription lookups from `h.stripe`. */
 function webhookHarness() {
-  return createHarness({ stripe: stripeForWebhooks, config: { stripeWebhookSecret: SECRET, stripePricePro: PRICE } });
+  const stripe = fakeStripe();
+  return Object.assign(createHarness({ stripe: stripe.stripe, config: { stripeWebhookSecret: SECRET, stripePricePro: PRICE } }), { stripe });
 }
 
 /** Posts a correctly signed Stripe event to the webhook endpoint. */
@@ -30,6 +33,7 @@ const userRow = (h: Harness, id: string) => h.fake.table('vitrin_users').find((u
 describe('checkout.session.completed', () => {
   it.each(['paid', 'no_payment_required'])('upgrades to pro when payment_status is %s', async (payment_status) => {
     const h = webhookHarness();
+    h.stripe.setSubscriptions('cus_1', 'active');
     const user = seedMember(h.fake, 'user_a');
     const res = await send(h, 'checkout.session.completed', checkout({ client_reference_id: user.id, customer: 'cus_1', payment_status }));
     expect(res.status).toBe(200);
@@ -38,6 +42,7 @@ describe('checkout.session.completed', () => {
 
   it('an unpaid checkout links the customer but leaves the member on free', async () => {
     const h = webhookHarness();
+    h.stripe.setSubscriptions('cus_1', 'incomplete');
     const user = seedMember(h.fake, 'user_a');
     const res = await send(h, 'checkout.session.completed', checkout({ client_reference_id: user.id, customer: 'cus_1', payment_status: 'unpaid' }));
     expect(res.status).toBe(200);
@@ -56,6 +61,15 @@ describe('checkout.session.completed', () => {
     expect(res.status).toBe(200);
     expect(userRow(h, user.id)).toMatchObject({ tier: 'free', stripe_customer_id: null });
     expect(h.fake.callsTo('vitrin_users', 'PATCH')).toHaveLength(0);
+  });
+
+  it('a late retry of a paid checkout, after the subscription was cancelled, links the customer but does not grant pro', async () => {
+    const h = webhookHarness();
+    h.stripe.setSubscriptions('cus_1', 'canceled');
+    const user = seedMember(h.fake, 'user_a');
+    const res = await send(h, 'checkout.session.completed', checkout({ client_reference_id: user.id, customer: 'cus_1' }));
+    expect(res.status).toBe(200);
+    expect(userRow(h, user.id)).toMatchObject({ tier: 'free', stripe_customer_id: 'cus_1' });
   });
 
   it('a checkout for an unknown member is acknowledged (2xx, so Stripe does not retry) and changes nothing', async () => {
@@ -79,13 +93,37 @@ describe('customer.subscription.* events', () => {
     expect(h.fake.callsTo('vitrin_users', 'PATCH')).toHaveLength(0);
   });
 
-  it('subscription.deleted sets free even if the payload status still says active', async () => {
+  it('the tier follows Stripe\'s current state, not the status in the payload', async () => {
     const h = webhookHarness();
     const user = seedMember(h.fake, 'user_a', 'pro');
     linkCustomer(h, user.id, 'cus_1');
+    h.stripe.setSubscriptions('cus_1', 'canceled');
     const res = await send(h, 'customer.subscription.deleted', subscription('cus_1', 'active'));
     expect(res.status).toBe(200);
     expect(userRow(h, user.id).tier).toBe('free');
+    expect(h.stripe.listCalls).toEqual([{ customer: 'cus_1', status: 'all', limit: 20 }]);
+  });
+
+  it('a stale subscription.updated(active) arriving after subscription.deleted does not re-grant pro', async () => {
+    const h = webhookHarness();
+    const user = seedMember(h.fake, 'user_a', 'pro');
+    linkCustomer(h, user.id, 'cus_1');
+    h.stripe.setSubscriptions('cus_1', 'canceled');
+    await send(h, 'customer.subscription.deleted', subscription('cus_1', 'canceled'));
+    expect(userRow(h, user.id).tier).toBe('free');
+    // Stripe retries an earlier "updated" event that had failed the first time.
+    const res = await send(h, 'customer.subscription.updated', subscription('cus_1', 'active'));
+    expect(res.status).toBe(200);
+    expect(userRow(h, user.id).tier).toBe('free');
+  });
+
+  it('cancelling an old subscription keeps pro while a newer one is active', async () => {
+    const h = webhookHarness();
+    const user = seedMember(h.fake, 'user_a', 'pro');
+    linkCustomer(h, user.id, 'cus_1');
+    h.stripe.setSubscriptions('cus_1', 'canceled', 'active');
+    await send(h, 'customer.subscription.deleted', subscription('cus_1', 'canceled'));
+    expect(userRow(h, user.id).tier).toBe('pro');
   });
 
   it('writes nothing when the tier is already what the event implies', async () => {
@@ -94,6 +132,8 @@ describe('customer.subscription.* events', () => {
     const free = seedMember(h.fake, 'user_free', 'free');
     linkCustomer(h, pro.id, 'cus_pro');
     linkCustomer(h, free.id, 'cus_free');
+    h.stripe.setSubscriptions('cus_pro', 'active');
+    h.stripe.setSubscriptions('cus_free', 'canceled');
     await send(h, 'customer.subscription.updated', subscription('cus_pro', 'active'));
     await send(h, 'customer.subscription.deleted', subscription('cus_free', 'canceled'));
     expect(h.fake.callsTo('vitrin_users', 'PATCH')).toHaveLength(0);
@@ -105,15 +145,11 @@ describe('customer.subscription.* events', () => {
     const h = webhookHarness();
     const user = seedMember(h.fake, 'user_a');
     linkCustomer(h, user.id, 'cus_1');
+    h.stripe.setSubscriptions('cus_1', 'trialing');
     await send(h, 'customer.subscription.created', subscription('cus_1', 'trialing'));
     expect(userRow(h, user.id).tier).toBe('pro');
     expect(h.fake.callsTo('vitrin_users', 'PATCH')).toHaveLength(1);
   });
-
-  // KNOWN GAP, not pinned: applyStripeEvent has no event ordering/timestamp check
-  // (server/services/billing.ts line 77), so a stale customer.subscription.updated
-  // with status 'active' delivered AFTER customer.subscription.deleted re-grants pro.
-  it.todo('a stale subscription.updated(active) arriving after subscription.deleted must not re-grant pro');
 });
 
 describe('webhook failure handling', () => {
@@ -125,6 +161,17 @@ describe('webhook failure handling', () => {
     expect(res.status).toBe(500);
     h.fake.offline = false;
     expect(userRow(h, user.id).tier).toBe('free');
+  });
+
+  it('answers 500 and writes nothing when Stripe cannot be asked, so the event is retried', async () => {
+    const h = webhookHarness();
+    const user = seedMember(h.fake, 'user_a', 'pro');
+    linkCustomer(h, user.id, 'cus_1');
+    h.stripe.failLookups(true);
+    const res = await send(h, 'customer.subscription.deleted', subscription('cus_1', 'canceled'));
+    expect(res.status).toBe(500);
+    expect(userRow(h, user.id).tier).toBe('pro');
+    expect(h.fake.callsTo('vitrin_users', 'PATCH')).toHaveLength(0);
   });
 });
 
