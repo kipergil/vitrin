@@ -162,6 +162,10 @@ export class FakeDirectus {
       }
       const offset = Number(url.searchParams.get('offset') ?? 0);
       const limit = Number(url.searchParams.get('limit') ?? 100);
+      // Directus: 'Invalid query. "offset" must be a number.' (the SDK sends an undefined option as "undefined").
+      for (const [name, value] of [['offset', offset], ['limit', limit]] as const) {
+        if (Number.isNaN(value)) return done(json(400, { errors: [{ message: `Invalid query. "${name}" must be a number.`, extensions: { code: 'INVALID_QUERY' } }] }));
+      }
       found = found.slice(offset);
       if (limit >= 0) found = found.slice(0, limit);
       return done(json(200, { data: found.map(project) }));

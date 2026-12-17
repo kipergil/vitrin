@@ -172,8 +172,10 @@ export class Storage {
   // ---- generic, guarded primitives -------------------------------------------------
 
   private list<T>(collection: string, fields: readonly string[], query: { filter?: Filter; sort?: string[]; limit?: number; offset?: number } = {}): Promise<T[]> {
+    // The SDK sends an undefined option as the text "undefined", which Directus rejects: leave unset options out.
+    const set = Object.fromEntries(Object.entries(query).filter(([, v]) => v !== undefined));
     return this.guard.read(collection, fields, (f) =>
-      this.client.request(readItems(collection, { limit: -1, ...query, fields: f })) as Promise<T[]>,
+      this.client.request(readItems(collection, { limit: -1, ...set, fields: f })) as Promise<T[]>,
     );
   }
 
