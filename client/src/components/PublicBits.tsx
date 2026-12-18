@@ -72,6 +72,7 @@ function MakerInvite({ seed }: { seed: string }) {
             {isSignedIn ? 'Go to your page' : 'Build your own page'} <ArrowRight />
           </Link>
         </Button>
+        <a href="/terms.html" className="text-xs text-muted-foreground hover:text-foreground">Terms &amp; refunds</a>
       </div>
     </footer>
   );

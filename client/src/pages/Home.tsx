@@ -194,7 +194,10 @@ export default function Home() {
       <footer className="border-t">
         <div className="container flex items-center justify-between py-6 text-sm text-muted-foreground">
           <Wordmark className="text-base text-foreground" />
-          <span>Built for makers.</span>
+          <div className="flex items-center gap-5">
+            <a href="/terms.html" className="hover:text-foreground">Terms &amp; refunds</a>
+            <span>Built for makers.</span>
+          </div>
         </div>
       </footer>
     </div>
