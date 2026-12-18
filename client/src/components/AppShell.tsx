@@ -76,6 +76,9 @@ export function AppShell({ children }: { children: ReactNode }) {
         </nav>
       </header>
       <main className="container py-8 sm:py-10">{children}</main>
+      <footer className="container border-t py-6 text-center text-xs text-muted-foreground">
+        <a href="/terms.html" className="hover:text-foreground">Terms &amp; refunds</a>
+      </footer>
     </div>
   );
 }
